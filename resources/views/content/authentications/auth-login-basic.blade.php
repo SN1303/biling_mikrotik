@@ -5,7 +5,7 @@ $customizerHidden = 'customizer-hide';
 
 @extends('layouts/layoutMaster')
 
-@section('title', 'Login - MRYES Billing')
+@section('title', 'Login - KNS Billing')
 
 @section('vendor-style')
 <link rel="stylesheet" href="{{asset('assets/vendor/libs/@form-validation/umd/styles/index.min.css')}}" />
@@ -46,7 +46,7 @@ $customizerHidden = 'customizer-hide';
               <i class="mdi mdi-access-point-network text-white" style="font-size: 24px;"></i>
             </div>
             <div class="text-start">
-              <span class="app-brand-text fw-bold text-dark d-block" style="font-size: 1.25rem; letter-spacing: -0.02em;">MRYES NET</span>
+              <span class="app-brand-text fw-bold text-dark d-block" style="font-size: 1.25rem; letter-spacing: -0.02em;">KNS NET</span>
               <small class="text-muted fw-semibold" style="font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase;">BILLING & MANAGEMENT</small>
             </div>
           </a>
@@ -103,7 +103,7 @@ $customizerHidden = 'customizer-hide';
 
           <div class="text-center pt-2 border-top">
             <small class="text-muted" style="font-size: 0.75rem;">
-              <i class="mdi mdi-shield-lock-outline me-1"></i>Akses khusus operator & staf internal MRYES NET
+              <i class="mdi mdi-shield-lock-outline me-1"></i>Akses khusus operator & staf internal KNS NET
             </small>
           </div>
         </div>

@@ -31,7 +31,7 @@ $isTagihanAktif  = request()->is('tagihan') || (request()->is('tagihan/*') && !r
       <span class="app-brand-logo demo">
         <i class="mdi mdi-access-point-network fs-3 text-primary"></i>
       </span>
-      <span class="app-brand-text demo menu-text fw-bold ms-2">MRYES NET</span>
+      <span class="app-brand-text demo menu-text fw-bold ms-2">KNS NET</span>
     </a>
 
     <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">

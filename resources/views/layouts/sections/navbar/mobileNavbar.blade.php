@@ -13,7 +13,7 @@ $currentUser = auth()->user();
         <span class="badge bg-primary p-1 rounded-2 shadow-xs">
           <i class="mdi mdi-access-point-network text-white fs-6"></i>
         </span>
-        <span class="fw-bold fs-6 tracking-tight">MRYES NET</span>
+        <span class="fw-bold fs-6 tracking-tight">KNS NET</span>
       </a>
     </div>
 

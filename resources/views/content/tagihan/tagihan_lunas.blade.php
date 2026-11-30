@@ -629,7 +629,7 @@
         const metodeStr = (row.metode || 'Tunai').toUpperCase();
 
         message = `Halo Kak *${row.user_nama}*,\n\n` +
-          `Terima kasih atas pembayaran tagihan internet *MRYES NET*. Berikut rincian tanda terima pembayaran cicilan Anda:\n\n` +
+          `Terima kasih atas pembayaran tagihan internet *KNS NET*. Berikut rincian tanda terima pembayaran cicilan Anda:\n\n` +
           `📄 *No. Invoice:* ${row.noTagihan}\n` +
           `📦 *Paket:* ${row.paket_nama || 'Internet'}\n` +
           `📅 *Periode:* ${periodeStr}\n` +
@@ -640,10 +640,10 @@
           `🗓️ *Waktu Proses:* ${tglBayarStr}\n` +
           `👤 *Petugas/Admin:* ${row.prosesNama || '-'}\n` +
           `⚠️ *Status:* *BELUM LUNAS (TERCATAT SEBAGAI CICILAN)*\n\n` +
-          `Mohon sisa tagihan dapat diselesaikan sebelum tanggal jatuh tempo. Terima kasih telah mempercayakan layanan internet Anda kepada MRYES NET! 🙏`;
+          `Mohon sisa tagihan dapat diselesaikan sebelum tanggal jatuh tempo. Terima kasih telah mempercayakan layanan internet Anda kepada KNS NET! 🙏`;
       } else if (isGratis) {
         message = `Halo Kak *${row.user_nama}*,\n\n` +
-          `Berikut adalah bukti konfirmasi layanan internet *MRYES NET* periode ${periodeStr}:\n\n` +
+          `Berikut adalah bukti konfirmasi layanan internet *KNS NET* periode ${periodeStr}:\n\n` +
           `📄 *No. Kuitansi/Invoice:* ${row.noTagihan}\n` +
           `📦 *Paket:* ${row.paket_nama || 'Internet Reguler'}\n` +
           `📅 *Periode:* ${periodeStr}\n` +
@@ -652,13 +652,13 @@
           `🗓️ *Waktu Proses:* ${tglBayarStr}\n` +
           `👤 *Petugas/Admin:* ${row.prosesNama || '-'}\n` +
           `✅ *Status:* *LUNAS (PAKET GRATIS / BEBAS BIAYA)*\n\n` +
-          `Terima kasih telah setia menggunakan layanan internet cepat *MRYES NET*. 🙏`;
+          `Terima kasih telah setia menggunakan layanan internet cepat *KNS NET*. 🙏`;
       } else {
         const totalFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(row.total || 0);
         const metodeStr = (row.metode || 'Tunai').toUpperCase();
 
         message = `Halo Kak *${row.user_nama}*,\n\n` +
-          `Terima kasih atas pembayaran tagihan internet *MRYES NET*. Berikut adalah bukti kuitansi pelunasan resmi:\n\n` +
+          `Terima kasih atas pembayaran tagihan internet *KNS NET*. Berikut adalah bukti kuitansi pelunasan resmi:\n\n` +
           `📄 *No. Kuitansi/Invoice:* ${row.noTagihan}\n` +
           `📦 *Paket:* ${row.paket_nama || 'Internet Reguler'}\n` +
           `📅 *Periode:* ${periodeStr}\n` +
@@ -667,7 +667,7 @@
           `🗓️ *Waktu Proses:* ${tglBayarStr}\n` +
           `👤 *Petugas/Admin:* ${row.prosesNama || '-'}\n` +
           `✅ *Status:* *LUNAS (TERVERIFIKASI)*\n\n` +
-          `Terima kasih telah setia menggunakan layanan internet cepat *MRYES NET*. Jika ada kendala koneksi atau pertanyaan, silakan hubungi customer service kami. 🙏`;
+          `Terima kasih telah setia menggunakan layanan internet cepat *KNS NET*. Jika ada kendala koneksi atau pertanyaan, silakan hubungi customer service kami. 🙏`;
       }
 
       window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(message)}`, '_blank');
@@ -1167,7 +1167,7 @@
         <div class="receipt-box shadow-none">
           <!-- Receipt Header -->
           <div class="receipt-header">
-            <h5 class="fw-bold mb-1 text-dark">MRYES NET</h5>
+            <h5 class="fw-bold mb-1 text-dark">KNS NET</h5>
             <div class="small text-muted mb-2">Layanan Internet Cepat & Stabil</div>
             <div id="struk-stamp" class="receipt-stamp-paid">LUNAS</div>
           </div>
@@ -1258,7 +1258,7 @@
 
           <!-- Footer Struk -->
           <div class="text-center small text-muted mt-2" style="font-size: 0.72rem;">
-            <div>Bukti pembayaran ini sah dan diterbitkan oleh sistem komputerisasi MRYES NET.</div>
+            <div>Bukti pembayaran ini sah dan diterbitkan oleh sistem komputerisasi KNS NET.</div>
             <div class="fw-semibold mt-1">Terima kasih atas kepercayaan Anda!</div>
           </div>
         </div>

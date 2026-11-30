@@ -961,15 +961,15 @@
     }
 
     const message = `Halo Kak *${row.user_nama}*,\n\n` +
-      `Berikut adalah rincian tagihan internet *MRYES NET* Anda:\n\n` +
+      `Berikut adalah rincian tagihan internet *KNS NET* Anda:\n\n` +
       `📄 *No. Invoice:* ${row.noTagihan}\n` +
       `📦 *Paket:* ${row.paket_nama || 'Internet Reguler'}\n` +
       `📅 *Periode:* ${periodeStr}\n` +
       nominalBlock +
       `⏰ *Jatuh Tempo:* ${row.tglJatuhTempo || '-'}\n\n` +
       `${statusNote}\n\n` +
-      `Pembayaran dapat dititipkan langsung ke Petugas/Kolektor Lapangan resmi MRYES, atau via transfer bank/QRIS.\n` +
-      `_Abaikan pesan ini apabila Anda telah melakukan pembayaran. Terima kasih atas kepercayaan Anda menggunakan layanan MRYES NET!_ 🙏`;
+      `Pembayaran dapat dititipkan langsung ke Petugas/Kolektor Lapangan resmi KNS, atau via transfer bank/QRIS.\n` +
+      `_Abaikan pesan ini apabila Anda telah melakukan pembayaran. Terima kasih atas kepercayaan Anda menggunakan layanan KNS NET!_ 🙏`;
 
     window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(message)}`, '_blank');
   }
@@ -1005,7 +1005,7 @@
       const totalFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(bill.total || 0);
 
       message = `Halo Kak *${bill.user_nama}*,\n\n` +
-        `Terima kasih atas pembayaran cicilan tagihan internet *MRYES NET*. Berikut rincian tanda terima pembayaran Anda:\n\n` +
+        `Terima kasih atas pembayaran cicilan tagihan internet *KNS NET*. Berikut rincian tanda terima pembayaran Anda:\n\n` +
         `📄 *No. Invoice:* ${bill.noTagihan}\n` +
         `📦 *Paket:* ${bill.paket_nama || 'Internet'}\n` +
         `📅 *Periode:* ${periodeStr}\n` +
@@ -1033,7 +1033,7 @@
       }
 
       message = `Halo Kak *${bill.user_nama}*,\n\n` +
-        `Terima kasih atas pembayaran akumulasi tagihan internet *MRYES NET*. Berikut rincian tanda terima pelunasan Anda:\n\n` +
+        `Terima kasih atas pembayaran akumulasi tagihan internet *KNS NET*. Berikut rincian tanda terima pelunasan Anda:\n\n` +
         `👤 *Nama Pelanggan:* ${bill.user_nama}\n` +
         `📋 *Rincian Tagihan:*\n${itemsRincian}\n\n` +
         `💰 *Total Pembayaran Masuk:* *${totalBayarFmt}*\n` +
@@ -1041,12 +1041,12 @@
         `💳 *Metode Pembayaran:* ${metodeStr}\n` +
         `🗓️ *Waktu Bayar:* ${waktuStr}\n` +
         `✅ *Status:* *${paymentRes.is_lunas ? 'LUNAS SEMUA' : 'SEBAGIAN TUNGGAKAN LUNAS'}*\n\n` +
-        `Terima kasih telah setia menggunakan layanan internet cepat *MRYES NET*. 🙏`;
+        `Terima kasih telah setia menggunakan layanan internet cepat *KNS NET*. 🙏`;
     } else {
       const totalFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(bill.total || 0);
 
       message = `Halo Kak *${bill.user_nama}*,\n\n` +
-        `Terima kasih atas pembayaran tagihan internet *MRYES NET*. Berikut adalah bukti kuitansi pelunasan resmi:\n\n` +
+        `Terima kasih atas pembayaran tagihan internet *KNS NET*. Berikut adalah bukti kuitansi pelunasan resmi:\n\n` +
         `📄 *No. Invoice:* ${bill.noTagihan}\n` +
         `📦 *Paket:* ${bill.paket_nama || 'Internet'}\n` +
         `📅 *Periode:* ${periodeStr}\n` +
@@ -1054,7 +1054,7 @@
         `💳 *Metode Pembayaran:* ${metodeStr}\n` +
         `🗓️ *Waktu Bayar:* ${waktuStr}\n` +
         `✅ *Status:* *LUNAS (TERVERIFIKASI)*\n\n` +
-        `Terima kasih telah setia menggunakan layanan internet cepat *MRYES NET*. Jika ada kendala koneksi atau pertanyaan, silakan hubungi customer service kami. 🙏`;
+        `Terima kasih telah setia menggunakan layanan internet cepat *KNS NET*. Jika ada kendala koneksi atau pertanyaan, silakan hubungi customer service kami. 🙏`;
     }
 
     window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(message)}`, '_blank');
@@ -1572,7 +1572,7 @@
         <div class="receipt-box shadow-none">
           <!-- Receipt Header -->
           <div class="receipt-header">
-            <h5 class="fw-bold mb-1 text-dark">MRYES NET</h5>
+            <h5 class="fw-bold mb-1 text-dark">KNS NET</h5>
             <div class="small text-muted mb-2">Layanan Internet Cepat & Stabil</div>
             <div id="struk-stamp" class="receipt-stamp-cicilan">CICILAN</div>
           </div>
@@ -1663,7 +1663,7 @@
 
           <!-- Footer Struk -->
           <div class="text-center small text-muted mt-2" style="font-size: 0.72rem;">
-            <div>Bukti tanda terima ini sah dan diterbitkan oleh sistem komputerisasi MRYES NET.</div>
+            <div>Bukti tanda terima ini sah dan diterbitkan oleh sistem komputerisasi KNS NET.</div>
             <div class="fw-semibold mt-1">Terima kasih atas pembayaran Anda!</div>
           </div>
         </div>

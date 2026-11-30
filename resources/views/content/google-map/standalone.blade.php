@@ -1072,7 +1072,7 @@
 
   <!-- Branding -->
   <div class="brand-label">
-    <span class="brand-name">MRYES NET</span>
+    <span class="brand-name">KNS NET</span>
     <span class="brand-team">codeteam.id</span>
   </div>
 
