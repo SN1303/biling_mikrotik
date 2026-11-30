@@ -1,10 +1,10 @@
 <?php
 // Variables
 return [
-  "creatorName" => "MRYES NET",
+  "creatorName" => "KNS NET",
   "creatorUrl" => "#",
-  "templateName" => "MRYES BILLING",
-  "templateSuffix" => "MRYES NET - ISP Billing & Management",
+  "templateName" => "KNS BILLING",
+  "templateSuffix" => "KNS NET - ISP Billing & Management",
   "templateVersion" => "2.0.0",
   "templateFree" => false,
   "templateDescription" => "Sistem Billing MikroTik & Manajemen Jaringan RT/RW Net Terpadu",

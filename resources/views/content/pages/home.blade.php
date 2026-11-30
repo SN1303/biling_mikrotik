@@ -17,7 +17,7 @@ if ($hour >= 5 && $hour < 11) {
 
 @extends('layouts/layoutMaster')
 
-@section('title', 'Dashboard - MRYES NET Billing')
+@section('title', 'Dashboard - KNS NET Billing')
 
 @section('vendor-style')
 <link rel="stylesheet" href="{{ asset('assets/vendor/libs/apex-charts/apex-charts.css') }}" />
