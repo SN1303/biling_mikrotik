@@ -569,7 +569,7 @@ class MikrotikService
               'idUser'       => $user->id,
               'tglDafatar'   => now()->format('Y-m-d'),
               'statusPpn'    => 0,
-              'statusTagihan'=> 0,
+              'statusTagihan'=> 1,
               'jenisBayar'   => 1,
             ]);
 
