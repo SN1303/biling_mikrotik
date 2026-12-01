@@ -99,6 +99,17 @@ class PppNotifikasiTest extends TestCase
     $this->assertNull($this->jalankan());
   }
 
+  public function test_offline_tanpa_odp_tidak_error(): void
+  {
+    // Pelanggan tanpa ODP (idOdp null) harus masuk grup "Tanpa ODP", bukan memicu error Collection
+    PppEventTest::buatPelanggan('NO ODP', 'noodp@tj', $this->mt, null, ['ppp_online' => 0, 'ppp_offline_sejak' => now()->subMinutes(15)]);
+    $this->offline('RIZAL', 15);
+    $teks = $this->jalankan();
+    $this->assertStringContainsString('Tanpa ODP', $teks);
+    $this->assertStringContainsString('NO ODP', $teks);
+    $this->assertStringContainsString('ODP TJI-1', $teks);
+  }
+
   public function test_judul_massal_3_dari_4(): void
   {
     foreach (['RIZAL', 'DALIJO', 'SUMILAN'] as $n) $this->offline($n, 12);

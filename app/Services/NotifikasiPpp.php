@@ -155,7 +155,9 @@ class NotifikasiPpp
     $ambang = (int) config('services.ppp_notif.ambang_massal', 3);
     $baris = ["🔴 Pelanggan offline ({$baru->count()})"];
 
-    $perOdp = $baru->groupBy(fn($p) => $p->odp->nama ?? '')->sortKeys();
+    // toBase(): groupBy pada Eloquent Collection mengembalikan Eloquent Collection, dan except()
+    // di situ mengira isinya Model (memanggil getKey) → error. Base Collection aman.
+    $perOdp = $baru->groupBy(fn($p) => $p->odp->nama ?? '')->toBase()->sortKeys();
     if ($perOdp->has('')) { // "Tanpa ODP" paling akhir
       $perOdp = $perOdp->except('')->put('', $perOdp->get(''));
     }
