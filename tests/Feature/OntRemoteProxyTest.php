@@ -135,6 +135,22 @@ class OntRemoteProxyTest extends TestCase
     $this->assertSame('image/png', $res->headers->get('Content-Type'));
   }
 
+  public function test_mime_css_dipaksa_walau_salah_label(): void
+  {
+    // Browser menolak stylesheet ber-MIME text/html → halaman ONT tampil tanpa gaya; paksa text/css
+    $cookie = $this->cookie('10.1.1.5', ['http://10.1.1.5/*' => Http::response('.a{color:red}', 200, ['Content-Type' => 'text/html'])]);
+    $res = $this->withUnencryptedCookie('ont_remote', $cookie)->get('http://ont.test/css_blank/login_blank.css');
+    $this->assertSame('text/css', $res->headers->get('Content-Type'));
+    $this->assertSame('.a{color:red}', $res->getContent());
+  }
+
+  public function test_mime_halaman_gch_tidak_dipaksa(): void
+  {
+    $cookie = $this->cookie('10.1.1.5', ['http://10.1.1.5/*' => Http::response('<html>x</html>', 200, ['Content-Type' => 'text/html; charset=gb2312'])]);
+    $res = $this->withUnencryptedCookie('ont_remote', $cookie)->get('http://ont.test/getpage.gch?pid=1');
+    $this->assertStringStartsWith('text/html', $res->headers->get('Content-Type'));
+  }
+
   public function test_tiap_cookie_ke_ont_sesinya_sendiri(): void
   {
     Http::fake([
