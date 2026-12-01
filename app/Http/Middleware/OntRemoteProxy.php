@@ -23,6 +23,13 @@ class OntRemoteProxy
   private const HEADER_DITERUSKAN = ['Content-Type', 'User-Agent', 'Accept', 'Accept-Language', 'X-Requested-With', 'Authorization'];
   private const HEADER_DIBUANG = ['x-frame-options', 'content-security-policy', 'transfer-encoding', 'connection',
     'content-encoding', 'content-length', 'keep-alive', 'set-cookie'];
+  // Tipe MIME aset statis yang dipaksa berdasarkan ekstensi (strict MIME di browser)
+  private const MIME = [
+    'css' => 'text/css', 'js' => 'application/javascript', 'mjs' => 'application/javascript',
+    'gif' => 'image/gif', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+    'svg' => 'image/svg+xml', 'ico' => 'image/x-icon', 'webp' => 'image/webp', 'bmp' => 'image/bmp',
+    'woff' => 'font/woff', 'woff2' => 'font/woff2', 'ttf' => 'font/ttf', 'json' => 'application/json',
+  ];
 
   public function __construct(private RemoteOntService $remote)
   {
@@ -120,6 +127,14 @@ class OntRemoteProxy
           $balasan->headers->setCookie($cookie);
         }
       }
+    }
+
+    // Paksa tipe MIME aset statis berdasarkan ekstensi: browser menolak stylesheet/skrip yang
+    // tipenya bukan text/css / application/javascript (strict MIME). Bila ada lapisan yang salah
+    // melabeli (mis. text/html), halaman ONT tampil tanpa gaya. .gch (halaman) tidak diubah.
+    $mime = self::MIME[strtolower(pathinfo($request->getPathInfo(), PATHINFO_EXTENSION))] ?? null;
+    if ($mime) {
+      $balasan->headers->set('Content-Type', $mime);
     }
     return $balasan;
   }
