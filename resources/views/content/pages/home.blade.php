@@ -474,6 +474,63 @@ if ($hour >= 5 && $hour < 11) {
     </div>
   </div>
 </div>
+
+<!-- Pemakaian Bandwidth Bulan Ini -->
+<div class="row mb-4">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <h5 class="card-title mb-0">
+            <i class="mdi mdi-chart-areaspline text-info me-1"></i> Pemakaian Bandwidth Bulan Ini
+          </h5>
+          <small class="text-muted">Akumulasi trafik PPPoE seluruh pelanggan — {{ Carbon\Carbon::now()->locale('id')->isoFormat('MMMM Y') }}</small>
+        </div>
+        <div class="text-end">
+          <div class="fw-bold text-info" style="font-size: 1.35rem; line-height: 1.1;">
+            {{ \App\Models\Lamtim_ppp_traffic_bulanan::formatBytes((int) $stats['monthly_usage']) }}
+          </div>
+          <small class="text-muted">total pemakaian</small>
+        </div>
+      </div>
+      <div class="card-body p-0">
+        @if($topUsage->count() > 0)
+        <div class="px-3 pt-3 pb-1">
+          <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.03em;">
+            <i class="mdi mdi-trophy-outline me-1"></i> Top Pemakai
+          </small>
+        </div>
+        <ul class="list-group list-group-flush">
+          @foreach($topUsage as $i => $u)
+          @php $totalBytes = (int) $u->bytes_in + (int) $u->bytes_out; @endphp
+          <li class="list-group-item d-flex justify-content-between align-items-center gap-2 py-2">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+              <span class="badge rounded-pill {{ $i === 0 ? 'bg-info' : 'bg-light text-dark border' }} flex-shrink-0">{{ $i + 1 }}</span>
+              <span class="fw-semibold text-dark text-truncate">{{ $u->name ?? 'Pelanggan N/A' }}</span>
+            </div>
+            <div class="text-end flex-shrink-0">
+              <div class="fw-bold text-dark">{{ \App\Models\Lamtim_ppp_traffic_bulanan::formatBytes($totalBytes) }}</div>
+              <small class="text-muted">
+                ↓ {{ \App\Models\Lamtim_ppp_traffic_bulanan::formatBytes((int) $u->bytes_out) }}
+                · ↑ {{ \App\Models\Lamtim_ppp_traffic_bulanan::formatBytes((int) $u->bytes_in) }}
+              </small>
+            </div>
+          </li>
+          @endforeach
+        </ul>
+        @else
+        <div class="text-center py-5">
+          <div class="mb-2 text-muted" style="font-size: 2.5rem;">
+            <i class="mdi mdi-chart-areaspline"></i>
+          </div>
+          <h6 class="text-dark fw-bold mb-1">Belum Ada Data Pemakaian</h6>
+          <p class="text-muted small mb-0">Trafik PPPoE akan tercatat otomatis saat sinkronisasi MikroTik berjalan.</p>
+        </div>
+        @endif
+      </div>
+    </div>
+  </div>
+</div>
 @endif
 
 <!-- Operational Quick Navigation Grid -->

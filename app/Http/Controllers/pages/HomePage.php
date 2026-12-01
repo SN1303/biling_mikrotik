@@ -9,6 +9,7 @@ use App\Models\Lamtim_mikrotik;
 use App\Models\Lamtim_tagihans;
 use App\Models\Lamtim_paket;
 use App\Models\Lamtim_transaksi;
+use App\Models\Lamtim_ppp_traffic_bulanan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -88,7 +89,19 @@ class HomePage extends Controller
 
       // Total Packages
       'total_packages' => Lamtim_paket::count(),
+
+      // Total pemakaian bandwidth PPPoE bulan ini (bytes_in + bytes_out semua pelanggan)
+      'monthly_usage' => (int) Lamtim_ppp_traffic_bulanan::where('bulan', Carbon::now()->format('Y-m'))
+        ->sum(DB::raw('bytes_in + bytes_out')),
     ];
+
+    // Top pemakai bandwidth bulan ini
+    $topUsage = Lamtim_ppp_traffic_bulanan::where('lamtim_ppp_traffic_bulanans.bulan', Carbon::now()->format('Y-m'))
+      ->join('lamtim_user_mikrotik_details', 'lamtim_user_mikrotik_details.id', '=', 'lamtim_ppp_traffic_bulanans.id_user_mikrotik_detail')
+      ->join('users', 'users.id', '=', 'lamtim_user_mikrotik_details.idUser')
+      ->orderByDesc(DB::raw('bytes_in + bytes_out'))
+      ->limit(5)
+      ->get(['users.name', 'lamtim_ppp_traffic_bulanans.bytes_in', 'lamtim_ppp_traffic_bulanans.bytes_out']);
 
     // Recent transactions (last 5) — dari tabel transaksi agar cicilan ikut tampil
     $recent_transactions = Lamtim_transaksi::with('user')
@@ -109,7 +122,7 @@ class HomePage extends Controller
       ];
     }
 
-    return view('content.pages.home', compact('stats', 'recent_transactions', 'monthlyRevenue') + ['lihatUang' => true]);
+    return view('content.pages.home', compact('stats', 'recent_transactions', 'monthlyRevenue', 'topUsage') + ['lihatUang' => true]);
   }
 
   /** Transaksi berbayar yang tanggal bayarnya jatuh di bulan $bulan. */
