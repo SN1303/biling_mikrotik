@@ -113,23 +113,25 @@
       kirim(@json($bisaHubungkan ? route('ont.hubungkan') : ''), { sn: $(this).data('sn'), pelanggan: @json($id) }, $(this), () => location.reload());
     });
 
-    // Remote web ONT: minta tiket baru setiap kali dibuka / dimuat ulang
-    function bukaRemote() {
-      const $btn = $('#btn-remote');
+    // Remote web ONT: dibuka sebagai tab penuh sendiri lewat server billing. Web ONT lama memakai
+    // frame bernama yang mengacu ke "top"; kalau disarang di dalam kotak, navigasinya diblokir browser.
+    $('#btn-remote').on('click', function () {
+      const $btn = $(this);
       const labelAwal = $btn.html();
+      // Tab dibuka saat klik (gerakan pengguna) supaya tidak diblokir popup
+      const tab = window.open('', '_blank');
+      if (tab) tab.document.write('<p style="font:15px system-ui,sans-serif;padding:1.5rem;color:#555">Membuka remote ONT…</p>');
       $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Membuka...');
       $.ajax({ url: @json($ont ? route('ont.remote', $id) : ''), method: 'POST', headers: { 'X-CSRF-TOKEN': csrf } })
         .done(function (res) {
-          // sandbox tanpa izin navigasi atas: web ONT tidak bisa membelokkan halaman billing
-          $('#remote-bingkai').html('').append($('<iframe>', { src: res.url, title: 'Web ONT', class: 'remote-iframe',
-            sandbox: 'allow-scripts allow-forms allow-same-origin allow-popups allow-modals allow-downloads' }));
-          $('#remote-area').removeClass('d-none');
+          if (tab) tab.location = res.url; else window.location = res.url; // popup diblokir: buka di tab ini
         })
-        .fail(function (xhr) { toastr.error((xhr.responseJSON || {}).message || 'Gagal membuka remote ONT.'); })
+        .fail(function (xhr) {
+          if (tab) tab.close();
+          toastr.error((xhr.responseJSON || {}).message || 'Gagal membuka remote ONT.');
+        })
         .always(function () { $btn.prop('disabled', false).html(labelAwal); });
-    }
-    $('#btn-remote, #btn-remote-muat').on('click', bukaRemote);
-    $('#btn-remote-tutup').on('click', function () { $('#remote-bingkai').html(''); $('#remote-area').addClass('d-none'); });
+    });
   });
 </script>
 @endsection
@@ -298,7 +300,7 @@
   <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h6 class="mb-0">Remote ONT</h6>
     <button type="button" id="btn-remote" class="btn btn-sm btn-primary">
-      <i class="mdi mdi-monitor-share me-1"></i> Buka remote
+      <i class="mdi mdi-open-in-new me-1"></i> Buka remote
     </button>
   </div>
   <div class="card-body">
@@ -319,24 +321,9 @@
       @endforeach
     </dl>
     @endif
-    <p class="text-muted small mb-0" id="remote-keterangan">Web ONT dibuka lewat server billing{{ $ont['ip'] ? ' (' . $ont['ip'] . ')' : '' }}. Sesi remote berakhir sendiri setelah 2 jam atau saat kamu logout.</p>
-
-    <div id="remote-area" class="d-none mt-3">
-      <div id="remote-bingkai" class="remote-bingkai"></div>
-      <div class="d-flex flex-wrap gap-2 mt-2">
-        <button type="button" id="btn-remote-muat" class="btn btn-sm btn-outline-primary"><i class="mdi mdi-refresh me-1"></i> Muat ulang</button>
-        <button type="button" id="btn-remote-tutup" class="btn btn-sm btn-outline-secondary"><i class="mdi mdi-close me-1"></i> Tutup</button>
-      </div>
-    </div>
+    <p class="text-muted small mb-0" id="remote-keterangan">Dibuka di tab baru lewat server billing{{ $ont['ip'] ? ' (' . $ont['ip'] . ')' : '' }}, jadi menu web ONT berfungsi penuh. Sesi remote berakhir sendiri setelah 2 jam atau saat kamu logout.</p>
   </div>
 </div>
 @endif
 @endif
-@endsection
-
-@section('page-style')
-<style>
-  .remote-bingkai { border: 1px solid var(--mryes-border, #e5e7eb); border-radius: .5rem; overflow: hidden; background: #fff; }
-  .remote-iframe { display: block; width: 100%; height: 70vh; min-height: 420px; border: 0; }
-</style>
 @endsection

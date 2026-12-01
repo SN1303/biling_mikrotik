@@ -209,13 +209,15 @@ class OntPelangganTest extends TestCase
       && ($konteks['ip'] ?? null) === '10.1.1.5' && !str_contains(json_encode($konteks), 'adm1n'))->twice();
   }
 
-  public function test_iframe_remote_disandbox_tanpa_navigasi_atas(): void
+  public function test_remote_dibuka_tab_baru(): void
   {
-    // Web ONT (bisa dikendalikan pelanggan) tidak boleh bisa membelokkan halaman billing
+    // Web ONT lama memakai frame bernama yang mengacu "top"; harus dibuka sebagai tab penuh,
+    // bukan disarang di iframe (navigasi menu diblokir) dan bukan di halaman billing (bisa dibajak)
     $this->masukSebagai(4);
     $this->fakeNbiRemote();
-    $this->get($this->url())->assertOk()->assertSee("sandbox: 'allow-scripts allow-forms allow-same-origin", false)
-      ->assertDontSee('allow-top-navigation', false);
+    $this->get($this->url())->assertOk()
+      ->assertSee("window.open('', '_blank')", false)
+      ->assertDontSee('<iframe', false);
   }
 
   public function test_remote_ditolak_kolektor(): void
