@@ -24,11 +24,24 @@ class HomePage extends Controller
 
     // Angka uang (pendapatan, tunggakan, transaksi) hanya untuk Admin & Bendahara
     $lihatUang = auth()->user()->hasRole(1, 2, 3);
+
+    // Pemakaian bandwidth PPPoE bulan ini — dipakai dashboard admin & teknisi
+    $bulanTraffic = Carbon::now()->format('Y-m');
+    $monthlyUsage = (int) Lamtim_ppp_traffic_bulanan::where('bulan', $bulanTraffic)
+      ->sum(DB::raw('bytes_in + bytes_out'));
+    $topUsage = Lamtim_ppp_traffic_bulanan::where('lamtim_ppp_traffic_bulanans.bulan', $bulanTraffic)
+      ->join('lamtim_user_mikrotik_details', 'lamtim_user_mikrotik_details.id', '=', 'lamtim_ppp_traffic_bulanans.id_user_mikrotik_detail')
+      ->join('users', 'users.id', '=', 'lamtim_user_mikrotik_details.idUser')
+      ->orderByDesc(DB::raw('bytes_in + bytes_out'))
+      ->limit(5)
+      ->get(['users.name', 'lamtim_ppp_traffic_bulanans.bytes_in', 'lamtim_ppp_traffic_bulanans.bytes_out']);
+
     if (!$lihatUang) {
       $stats = [
         'total_users' => User::where('isActive', 1)->where('idRole', 5)->count(),
         'active_mikrotik' => Lamtim_mikrotik::where('isActive', 1)->count(),
         'total_mikrotik' => Lamtim_mikrotik::count(),
+        'monthly_usage' => $monthlyUsage,
       ];
       // Kolektor (6) & Teknisi-Kolektor (7): siapa yang masih perlu ditagih dan siapa yang sudah bayar
       $tagihan = null;
@@ -50,7 +63,7 @@ class HomePage extends Controller
             ->whereBetween('tglBayar', [now()->startOfMonth(), now()->endOfMonth()])->count(),
         ];
       }
-      return view('content.pages.home', ['stats' => $stats, 'lihatUang' => false, 'tagihan' => $tagihan, 'recent_transactions' => collect(), 'monthlyRevenue' => []]);
+      return view('content.pages.home', ['stats' => $stats, 'lihatUang' => false, 'tagihan' => $tagihan, 'recent_transactions' => collect(), 'monthlyRevenue' => [], 'topUsage' => $topUsage]);
     }
 
     // Statistics for dashboard
@@ -91,17 +104,8 @@ class HomePage extends Controller
       'total_packages' => Lamtim_paket::count(),
 
       // Total pemakaian bandwidth PPPoE bulan ini (bytes_in + bytes_out semua pelanggan)
-      'monthly_usage' => (int) Lamtim_ppp_traffic_bulanan::where('bulan', Carbon::now()->format('Y-m'))
-        ->sum(DB::raw('bytes_in + bytes_out')),
+      'monthly_usage' => $monthlyUsage,
     ];
-
-    // Top pemakai bandwidth bulan ini
-    $topUsage = Lamtim_ppp_traffic_bulanan::where('lamtim_ppp_traffic_bulanans.bulan', Carbon::now()->format('Y-m'))
-      ->join('lamtim_user_mikrotik_details', 'lamtim_user_mikrotik_details.id', '=', 'lamtim_ppp_traffic_bulanans.id_user_mikrotik_detail')
-      ->join('users', 'users.id', '=', 'lamtim_user_mikrotik_details.idUser')
-      ->orderByDesc(DB::raw('bytes_in + bytes_out'))
-      ->limit(5)
-      ->get(['users.name', 'lamtim_ppp_traffic_bulanans.bytes_in', 'lamtim_ppp_traffic_bulanans.bytes_out']);
 
     // Recent transactions (last 5) — dari tabel transaksi agar cicilan ikut tampil
     $recent_transactions = Lamtim_transaksi::with('user')
