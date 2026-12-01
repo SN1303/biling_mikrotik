@@ -18,7 +18,7 @@ class Kernel extends ConsoleKernel
         // Notifikasi Telegram pelanggan PPPoE offline (lihat docs/superpowers/specs/2026-11-27-notif-telegram-offline-design.md)
         // Kunci tumpang tindih singkat: proses yang mati di tengah jalan tidak memblokir notifikasi 24 jam
         $schedule->command('ppp:notifikasi')->everyMinute()->withoutOverlapping(5);
-        $schedule->command('ppp:cocokkan')->everyTenMinutes()->withoutOverlapping(15);
+        $schedule->command('ppp:cocokkan')->everyFifteenMinutes()->withoutOverlapping(20);
     }
 
     /**
