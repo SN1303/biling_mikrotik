@@ -101,6 +101,17 @@
             }
           },
           { 
+            data: 'pemakaian',
+            orderable: false,
+            searchable: false,
+            render: function(data, type, row) {
+              if (type === 'display') {
+                return data || '<span class="text-muted">-</span>';
+              }
+              return data;
+            }
+          },
+          { 
             data: 'googleMap',
             render: function(data, type, row) {
               if (type === 'display') {
@@ -324,6 +335,7 @@
           <th>TGL DAFTAR</th>
           <th>MIKROTIK</th>
           <th>PAKET</th>
+          <th>PEMAKAIAN</th>
           <th>GOOGLE MAP</th>
           <th>FOTO</th>
         </tr>

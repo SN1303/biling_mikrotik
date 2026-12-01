@@ -43,4 +43,9 @@ class Lamtim_user_mikrotik_details extends Model
   {
     return $this->belongsTo(Lamtim_mikrotik::class, 'idMikrotik', 'id');
   }
+
+  public function trafficBulanan()
+  {
+    return $this->hasMany(Lamtim_ppp_traffic_bulanan::class, 'id_user_mikrotik_detail', 'id');
+  }
 }

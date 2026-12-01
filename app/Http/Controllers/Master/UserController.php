@@ -366,10 +366,12 @@ class UserController extends Controller
       'created_at' => fn($row) => Carbon::parse($row->created_at)->format('d-m-Y H:i:s'),
       'id' => fn($row) => encrypt($row->id),
     ];
+    $bulanIni = now()->format('Y-m');
     $with = [
       'user_detail:id,idUser,idArea,tglDafatar,tglJatuhTempo,statusPpn,statusTagihan,jenisBayar,googleMap,js,identitas,noIdentitas,alamat,keterangan',
       'user_mikrotik.mikrotik:id,nama',
       'user_mikrotik.paket:id,nama',
+      'user_mikrotik.trafficBulanan' => fn($q) => $q->where('bulan', $bulanIni),
       'fotos:id,idPelanggan,foto,extensi,ukuran,created_at'
     ];
     $where = ['idRole' => 5];
@@ -409,6 +411,17 @@ class UserController extends Controller
       return '<div><span class="text-muted d-block mb-1">-</span><div>' . $badgePpn . '</div></div>';
     });
 
+    $datatable->addColumn('pemakaian', function ($row) {
+      $t = $row->user_mikrotik?->trafficBulanan?->first();
+      if (!$t || ($t->bytes_in + $t->bytes_out) <= 0) {
+        return '<span class="text-muted">-</span>';
+      }
+      $total = \App\Models\Lamtim_ppp_traffic_bulanan::formatBytes((int) $t->bytes_in + (int) $t->bytes_out);
+      $down = \App\Models\Lamtim_ppp_traffic_bulanan::formatBytes((int) $t->bytes_out);
+      $up = \App\Models\Lamtim_ppp_traffic_bulanan::formatBytes((int) $t->bytes_in);
+      return '<div><div class="fw-semibold text-dark">' . e($total) . '</div><small class="text-muted">↓ ' . e($down) . ' · ↑ ' . e($up) . '</small></div>';
+    });
+
     $datatable->addColumn('googleMap', function ($row) {
       if ($row->user_detail && $row->user_detail->googleMap) {
         return '<a href="' . e($row->user_detail->googleMap) . '" target="_blank" class="btn btn-sm btn-outline-primary"><i class="mdi mdi-map-marker"></i> Lihat</a>';
@@ -427,7 +440,7 @@ class UserController extends Controller
       return '<span class="text-muted">-</span>';
     });
 
-    return $datatable->rawColumns(['mikrotik', 'paket', 'googleMap', 'foto'])->make(true);
+    return $datatable->rawColumns(['mikrotik', 'paket', 'pemakaian', 'googleMap', 'foto'])->make(true);
   }
 
   #mapping -------------------------------------------------------------------------------------------
