@@ -19,6 +19,22 @@ use \RouterOS\Query;
 
 class MikrotikMulti
 {
+  /** @var array<int|string, Client> */
+  private static array $clients = [];
+
+  /**
+   * Reset koneksi Client yang di-cache dalam proses saat ini.
+   */
+  public static function resetConnection($idMikrotik = null): void
+  {
+    if ($idMikrotik === null) {
+      self::$clients = [];
+      return;
+    }
+
+    unset(self::$clients[$idMikrotik]);
+  }
+
   /**
    * 18-11-2023
    * function koneksi api mikrotik berdasrakan yang di pilih
@@ -26,21 +42,19 @@ class MikrotikMulti
    */
   public static function connectionMikrotik($idMikrotik)
   {
-    // $key = "mikrotik_config:{$idMikrotik}";
-
-    // // Ambil config dari cache Redis atau database
-    // $config = Cache::remember($key, now()->addMinutes(10), function () use ($idMikrotik) {
-    //   $mikrotik = Lamtim_mikrotik::findOrFail($idMikrotik);
-    //   return [
-    //     'host'    => $mikrotik->ip,
-    //     'user'    => $mikrotik->username,
-    //     'pass'    => $mikrotik->password,
-    //     'port'    => $mikrotik->port ?? 8728,
-    //     'timeout' => 3,
-    //   ];
-    // });
+    if (isset(self::$clients[$idMikrotik])) {
+      $socket = self::$clients[$idMikrotik]->getSocket();
+      if (is_resource($socket) && !feof($socket)) {
+        return self::$clients[$idMikrotik];
+      }
+      unset(self::$clients[$idMikrotik]);
+    }
 
     $db = Lamtim_mikrotik::find($idMikrotik);
+    if (!$db) {
+      throw new \RuntimeException("MikroTik #{$idMikrotik} tidak ditemukan.");
+    }
+
     $client = new Client([
       'host'     => $db->ip,
       'user'     => $db->username,
@@ -56,10 +70,8 @@ class MikrotikMulti
       // sebelum StreamException sempat ditangkap try/catch. Turunkan ke 10s.
       'socket_timeout' => 10,
     ]);
-    return $client;
 
-    // Buat koneksi baru berdasarkan config (tidak disimpan di Redis)
-    //return new Client($config);
+    return self::$clients[$idMikrotik] = $client;
   }
 
   /**
@@ -90,7 +102,12 @@ class MikrotikMulti
       $query->where($key, $value);
     }
 
-    return $client->query($query)->read();
+    try {
+      return $client->query($query)->read();
+    } catch (\Throwable $e) {
+      self::resetConnection($idMikrotik);
+      throw $e;
+    }
   }
 
   public static function commandApi2($idMikrotik, string $command, array $filters = [])
@@ -112,6 +129,8 @@ class MikrotikMulti
 
       return $client->query($query)->read();
     } catch (\Exception $e) {
+      self::resetConnection($idMikrotik);
+
       Log::error('Gagal menjalankan command API Mikrotik.', [
         'command' => $command,
         'filters' => $filters,
