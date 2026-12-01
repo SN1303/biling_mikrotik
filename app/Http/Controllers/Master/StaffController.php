@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\TelegramService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -89,7 +90,7 @@ class StaffController extends Controller
   /**
    * Simpan staf baru.
    */
-  public function store(Request $request): JsonResponse
+  public function store(Request $request, TelegramService $telegram): JsonResponse
   {
     $validator = Validator::make($request->all(), [
       'name' => ['required', 'string', 'max:100'],
@@ -128,6 +129,10 @@ class StaffController extends Controller
         'isActive' => $request->has('isActive') ? (int) $request->isActive : 1,
       ]);
 
+      // Kirim info akun (login + link + menu sesuai role) ke Telegram yang sama dengan notif.
+      // kirim() tidak pernah melempar exception, jadi tidak mengganggu pembuatan staf.
+      $telegram->kirim($this->pesanAkunBaru($user, $request->password));
+
       return response()->json([
         'success' => true,
         'message' => "Staf '{$user->name}' berhasil ditambahkan.",
@@ -139,6 +144,51 @@ class StaffController extends Controller
         'message' => 'Terjadi kesalahan saat menyimpan data: ' . $e->getMessage(),
       ], 500);
     }
+  }
+
+  /**
+   * Teks info akun staf baru untuk dikirim ke Telegram (teks biasa, tanpa format Markdown).
+   */
+  private function pesanAkunBaru(User $user, string $plainPassword): string
+  {
+    [$label, $menu] = $this->infoRole((int) $user->idRole);
+    $link = rtrim((string) config('app.url'), '/') ?: 'https://nms.kangnetwork.net';
+
+    $baris = [
+      '🆕 Akun Baru Dibuat',
+      '',
+      "Halo {$user->name}, ini akun kamu untuk aplikasi billing KNS NET 🙌",
+      '',
+      "🔗 Link  : {$link}",
+      "👤 Login : {$user->email}",
+      "🔑 Pass  : {$plainPassword}",
+      "🎫 Role  : {$label}",
+      '',
+      'Login pakai email di atas (buka lewat HP juga bisa). Menu yang bisa kamu akses:',
+    ];
+    foreach ($menu as $m) {
+      $baris[] = "• {$m}";
+    }
+    $baris[] = '';
+    $baris[] = 'Kalau ada yang error atau kurang jelas, kabari ya 🙏';
+
+    return implode("\n", $baris);
+  }
+
+  /**
+   * Label role + daftar menu utama per role. @return array{0:string,1:array<int,string>}
+   */
+  private function infoRole(int $idRole): array
+  {
+    return match ($idRole) {
+      1 => ['Super Admin', ['Akses penuh: Pelanggan, MikroTik, Tagihan, Pemetaan, Manajemen Staf, Pengaturan']],
+      2 => ['Admin', ['Pelanggan (tambah/edit)', 'MikroTik & Pemetaan', 'Tagihan & Generate Invoice', 'Manajemen Staf']],
+      3 => ['Bendahara', ['Dashboard keuangan & arus kas', 'Tagihan & Generate Invoice', 'Rekap Kas & Riwayat Pembayaran']],
+      4 => ['Teknisi', ['Daftar Pelanggan (alamat, WA, foto)', 'Peta Jaringan (lokasi pelanggan & ODP)', 'Pemakaian Bandwidth Bulan Ini']],
+      6 => ['Kolektor', ['Daftar tagihan: tab Belum Bayar', 'Tab Sudah Bayar / cicilan bulan ini']],
+      7 => ['Teknisi & Kolektor', ['Daftar Pelanggan (alamat, WA, foto)', 'Peta Jaringan (lokasi pelanggan & ODP)', 'Pemakaian Bandwidth Bulan Ini', 'Penagihan: tab Belum Bayar & Sudah Bayar']],
+      default => ['Staf', ['Dashboard']],
+    };
   }
 
   /**
