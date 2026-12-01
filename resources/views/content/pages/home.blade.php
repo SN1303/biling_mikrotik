@@ -474,7 +474,9 @@ if ($hour >= 5 && $hour < 11) {
     </div>
   </div>
 </div>
+@endif
 
+@if($lihatUang || ($currentUser && $currentUser->hasRole(4, 7)))
 <!-- Pemakaian Bandwidth Bulan Ini -->
 <div class="row mb-4">
   <div class="col-12">
