@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Lamtim_mikrotik;
+use App\Models\Lamtim_ppp_traffic_bulanan;
 use App\Models\Lamtim_user_mikrotik_details;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -97,6 +98,108 @@ class NotifikasiPpp
       }
       if ($ubah) {
         $p->update($ubah);
+      }
+    }
+
+    try {
+      $this->catatTraffic($idMikrotik, $pelanggan);
+    } catch (\Throwable) {
+      // Kegagalan membaca traffic/log tidak boleh mengganggu pemantauan status offline/online
+    }
+  }
+
+  /**
+   * Catat pemakaian traffic bulanan (kombinasi log `logged out` + counter `/interface/print` aktif).
+   */
+  private function catatTraffic(int $idMikrotik, Collection $pelanggan): void
+  {
+    $byUser = $pelanggan->keyBy('namaMikrotikUser');
+    if ($byUser->isEmpty()) {
+      return;
+    }
+
+    $lastRx = [];
+    $lastTx = [];
+    $origRx = [];
+    $origTx = [];
+    foreach ($pelanggan as $p) {
+      $lastRx[$p->id] = $origRx[$p->id] = (int) ($p->ppp_last_rx_byte ?? 0);
+      $lastTx[$p->id] = $origTx[$p->id] = (int) ($p->ppp_last_tx_byte ?? 0);
+    }
+
+    $deltaIn = [];
+    $deltaOut = [];
+
+    // 1. Tutup sisa byte sesi yang baru putus dari log `logged out`
+    $cacheKey = "ppp-traffic-last-log:$idMikrotik";
+    $state = Cache::get($cacheKey, ['time' => null, 'hashes' => []]);
+    $lastTime = $state['time'] ?? null;
+    $lastHashes = array_flip($state['hashes'] ?? []);
+    $minTime = $lastTime ?? now()->startOfMonth()->format('Y-m-d 00:00:00');
+    $newestTime = $lastTime;
+    $newestHashes = $state['hashes'] ?? [];
+
+    foreach ($this->ppp->logLoggedOut($idMikrotik) as $entry) {
+      if ($entry['time'] === '' || $entry['time'] < $minTime) {
+        continue;
+      }
+      if ($lastTime !== null && $entry['time'] === $lastTime && isset($lastHashes[$entry['hash']])) {
+        continue;
+      }
+      if ($newestTime === null || $entry['time'] > $newestTime) {
+        $newestTime = $entry['time'];
+        $newestHashes = [$entry['hash']];
+      } elseif ($entry['time'] === $newestTime) {
+        $newestHashes[] = $entry['hash'];
+      }
+
+      if ($p = $byUser->get($entry['user'])) {
+        $id = $p->id;
+        $deltaIn[$id] = ($deltaIn[$id] ?? 0) + max(0, $entry['in'] - ($lastRx[$id] ?? 0));
+        $deltaOut[$id] = ($deltaOut[$id] ?? 0) + max(0, $entry['out'] - ($lastTx[$id] ?? 0));
+        $lastRx[$id] = 0;
+        $lastTx[$id] = 0;
+      }
+    }
+
+    if ($newestTime !== null) {
+      Cache::forever($cacheKey, ['time' => $newestTime, 'hashes' => array_values(array_unique($newestHashes))]);
+    }
+
+    // 2. Hitung pertambahan byte sesi yang sedang aktif dari `/interface/print`
+    foreach ($this->ppp->interfacePpp($idMikrotik) as $user => $cnt) {
+      if (!($p = $byUser->get($user))) {
+        continue;
+      }
+      $id = $p->id;
+      $prevRx = $lastRx[$id] ?? 0;
+      $prevTx = $lastTx[$id] ?? 0;
+      $deltaIn[$id] = ($deltaIn[$id] ?? 0) + ($cnt['rx'] >= $prevRx ? ($cnt['rx'] - $prevRx) : $cnt['rx']);
+      $deltaOut[$id] = ($deltaOut[$id] ?? 0) + ($cnt['tx'] >= $prevTx ? ($cnt['tx'] - $prevTx) : $cnt['tx']);
+      $lastRx[$id] = $cnt['rx'];
+      $lastTx[$id] = $cnt['tx'];
+    }
+
+    // 3. Simpan counter terakhir & akumulasi bulanan
+    $bulan = now()->format('Y-m');
+    foreach ($pelanggan as $p) {
+      $id = $p->id;
+      if ($lastRx[$id] !== $origRx[$id] || $lastTx[$id] !== $origTx[$id]) {
+        Lamtim_user_mikrotik_details::whereKey($id)->update([
+          'ppp_last_rx_byte' => $lastRx[$id],
+          'ppp_last_tx_byte' => $lastTx[$id],
+        ]);
+      }
+
+      $addIn = $deltaIn[$id] ?? 0;
+      $addOut = $deltaOut[$id] ?? 0;
+      if ($addIn > 0 || $addOut > 0) {
+        $row = Lamtim_ppp_traffic_bulanan::firstOrCreate(
+          ['id_user_mikrotik_detail' => $id, 'bulan' => $bulan],
+          ['bytes_in' => 0, 'bytes_out' => 0]
+        );
+        $row->increment('bytes_in', $addIn);
+        $row->increment('bytes_out', $addOut);
       }
     }
   }

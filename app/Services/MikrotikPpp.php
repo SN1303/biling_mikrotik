@@ -44,10 +44,52 @@ class MikrotikPpp
     }
   }
 
+  /** @return array<string,array{rx:int,tx:int}> username => counter byte interface PPPoE aktif */
+  public function interfacePpp(int $idMikrotik): array
+  {
+    $hasil = [];
+    foreach ($this->bacaFilter($idMikrotik, '/interface/print', ['type' => 'pppoe-in']) as $r) {
+      $nama = $r['name'] ?? '';
+      if (preg_match('/^<pppoe-(.+)>$/', $nama, $m)) {
+        $hasil[$m[1]] = [
+          'rx' => (int) ($r['rx-byte'] ?? 0),
+          'tx' => (int) ($r['tx-byte'] ?? 0),
+        ];
+      }
+    }
+    return $hasil;
+  }
+
+  /** @return list<array{time:string,user:string,uptime:int,in:int,out:int,hash:string}> */
+  public function logLoggedOut(int $idMikrotik): array
+  {
+    $hasil = [];
+    foreach ($this->baca($idMikrotik, '/log/print') as $r) {
+      $msg = $r['message'] ?? '';
+      if (preg_match('/^(\S+)\s+logged out,\s+(\d+)\s+(\d+)\s+(\d+)\s+\d+\s+\d+\b/', $msg, $m)) {
+        $time = (string) ($r['time'] ?? '');
+        $hasil[] = [
+          'time' => $time,
+          'user' => $m[1],
+          'uptime' => (int) $m[2],
+          'in' => (int) $m[3],
+          'out' => (int) $m[4],
+          'hash' => sha1($time . '|' . $msg),
+        ];
+      }
+    }
+    return $hasil;
+  }
+
   private function baca(int $idMikrotik, string $perintah): array
   {
+    return $this->bacaFilter($idMikrotik, $perintah, []);
+  }
+
+  private function bacaFilter(int $idMikrotik, string $perintah, array $filters): array
+  {
     try {
-      return MikrotikMulti::commandApi($idMikrotik, $perintah);
+      return MikrotikMulti::commandApi($idMikrotik, $perintah, $filters);
     } catch (\Throwable $e) {
       throw new \RuntimeException('MikroTik tidak terjangkau: ' . $e->getMessage(), 0, $e);
     }
