@@ -8,6 +8,7 @@ use App\Services\TagihanService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 
 class TagihanController extends Controller
@@ -193,6 +194,21 @@ class TagihanController extends Controller
   public function bayar($id, Request $request)
   {
     return $this->service->bayarTagihan($id, $request);
+  }
+
+  /**
+   * Ganti paket pelanggan dari tagihan (hanya paket aktif & berbayar)
+   */
+  public function gantiPaket($id, Request $request)
+  {
+    $request->validate([
+      'idPaket' => [
+        'required',
+        Rule::exists('lamtim_pakets', 'id')->where('isActive', 1)->where(fn($q) => $q->where('price', '>', 0)),
+      ],
+    ]);
+
+    return $this->service->gantiPaket($id, (int) $request->idPaket);
   }
   /**
    * Batal pembayaran tagihan
