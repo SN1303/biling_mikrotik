@@ -52,6 +52,41 @@ class TagihanService
     ];
   }
 
+  /**
+   * Teks notifikasi Telegram ganti paket (murni, teks biasa tanpa Markdown).
+   */
+  public static function pesanGantiPaket(array $d): string
+  {
+    $rp = fn($n) => 'Rp ' . number_format((float)$n, 0, ',', '.');
+
+    $pelanggan = $d['nama'] . (!empty($d['julukan']) ? " ({$d['julukan']})" : '');
+
+    $baris = ['🔄 GANTI PAKET', '', "Pelanggan: {$pelanggan}"];
+    if (!empty($d['pppoe'])) {
+      $baris[] = "PPPoE: {$d['pppoe']}";
+    }
+    $baris[] = "Paket: {$d['paketLamaNama']} ({$rp($d['paketLamaHarga'])}) → {$d['paketBaruNama']} ({$rp($d['paketBaruHarga'])})";
+    $baris[] = '';
+    $baris[] = "Tagihan {$d['periodeBerjalan']}: {$d['tagihanDampak']}";
+
+    if ((float)$d['tunggakanLama'] > 0) {
+      $baris[] = "Tunggakan lama (beku): {$rp($d['tunggakanLama'])}"
+        . (!empty($d['bulanTunggakan']) ? "  ({$d['bulanTunggakan']})" : '');
+      $baris[] = "Total belum terbayar: {$rp($d['totalBelum'])}";
+    }
+
+    $baris[] = '';
+    $baris[] = match ($d['mikrotikStatus']) {
+      'ok' => 'MikroTik: profil baru terpasang ✅',
+      'gagal' => '⚠️ MikroTik: GAGAL push profil — perlu sync ulang',
+      default => 'MikroTik: dilewati (tidak ada data PPPoE)',
+    };
+    $baris[] = "Petugas: {$d['petugas']}";
+    $baris[] = "Waktu: {$d['waktu']}";
+
+    return implode("\n", $baris);
+  }
+
   public function deleteByEncryptedId($encryptedId)
   {
     try {
