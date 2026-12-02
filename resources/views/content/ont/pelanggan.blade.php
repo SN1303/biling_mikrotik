@@ -245,15 +245,29 @@
 </div>
 
 @if ($ont)
-@php $hosts = $ont['hosts'] ?? []; $hostsAktif = count(array_filter($hosts, fn($h) => !empty($h['aktif']))); @endphp
+@php
+  $hosts = $ont['hosts'] ?? [];
+  $hostsAktif = count(array_filter($hosts, fn($h) => !empty($h['aktif'])));
+  $jmlAktif = $ont['perangkatAktif'] ?? null; // dari VP activedevices (jumlah, walau tanpa rincian)
+@endphp
 <div class="card mb-4">
   <div class="card-header d-flex justify-content-between align-items-center">
     <h6 class="mb-0">Perangkat Terhubung</h6>
-    <span class="badge bg-label-primary">{{ $hostsAktif }} aktif / {{ count($hosts) }} total</span>
+    @if (!empty($hosts))
+      <span class="badge bg-label-primary">{{ $hostsAktif }} aktif / {{ count($hosts) }} total</span>
+    @elseif ($jmlAktif !== null)
+      <span class="badge bg-label-primary">{{ $jmlAktif }} terhubung</span>
+    @endif
   </div>
   <div class="card-body p-0">
     @if (empty($hosts))
-      <p class="text-muted small p-3 mb-0">Belum ada data perangkat terhubung — tekan <strong>Refresh</strong> di atas untuk menarik daftar terbaru.</p>
+      @if ($jmlAktif !== null && $jmlAktif > 0)
+        <p class="text-muted small p-3 mb-0"><strong>{{ $jmlAktif }}</strong> perangkat WiFi terhubung. ONT ini tidak melaporkan rincian per perangkat (nama/IP/MAC), jadi hanya jumlahnya yang tersedia.</p>
+      @elseif ($jmlAktif === 0)
+        <p class="text-muted small p-3 mb-0">Tidak ada perangkat terhubung saat ini.</p>
+      @else
+        <p class="text-muted small p-3 mb-0">Belum ada data perangkat terhubung — tekan <strong>Refresh</strong> di atas untuk menarik data terbaru.</p>
+      @endif
     @else
       <div class="table-responsive">
         <table class="table table-sm table-hover mb-0">
