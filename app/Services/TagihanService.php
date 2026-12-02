@@ -144,6 +144,7 @@ class TagihanService
 
       if ($rencana !== null) {
         $ubah = [
+          'idPaket' => $paketBaru->id,
           'harga' => $rencana['harga'],
           'ppn' => $rencana['ppn'],
           'diskon' => $rencana['diskon'],

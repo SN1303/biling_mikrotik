@@ -110,6 +110,7 @@ class GantiPaketServiceTest extends TestCase
 
     $this->assertTrue($res['success']);
     $this->assertSame(150000.0, $this->totalDb($id));
+    $this->assertSame($this->paketBaru, (int) DB::table('lamtim_tagihans')->find($id)->idPaket);
     $this->assertSame($this->paketBaru, $this->idPaketUser());
     $this->assertSame([[$this->mikrotikId, 'budi-pppoe', 'P10']], $this->mikrotik->calls);
     $this->assertSame('ok', $res['data']['mikrotik']);
