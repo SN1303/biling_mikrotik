@@ -99,6 +99,8 @@ class GenieAcsService
       ...$nama,
       'InternetGatewayDevice.DeviceInfo.UpTime',
       'InternetGatewayDevice.LANDevice.1.Hosts.',
+      // Partial path (trailing dot): segarkan juga perangkat WiFi-associated untuk fallback saat tabel Hosts kosong
+      'InternetGatewayDevice.LANDevice.1.WLANConfiguration.',
       ...array_merge(...array_values($ont['jalurWifi'])),
     ]]);
   }

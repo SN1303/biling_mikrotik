@@ -400,9 +400,10 @@ class UserController extends Controller
 
       $namaMt = e($um->mikrotik->nama ?? '-');
       $badges = '';
-      if ($um->ppp_online === 1 || $um->ppp_online === true) {
+      // null = status belum diketahui → tanpa badge. Cast int supaya "1"/1/true & "0"/0/false sama-sama terbaca.
+      if ($um->ppp_online !== null && (int) $um->ppp_online === 1) {
         $badges .= '<span class="badge bg-label-success ms-1" style="font-size:0.65rem;">Online</span>';
-      } elseif ($um->ppp_online === 0 || $um->ppp_online === false) {
+      } elseif ($um->ppp_online !== null && (int) $um->ppp_online === 0) {
         $badges .= '<span class="badge bg-label-danger ms-1" style="font-size:0.65rem;">Offline</span>';
       }
       if ((int) ($um->statusIsolir ?? 0) === 1) {
