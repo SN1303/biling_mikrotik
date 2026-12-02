@@ -25,6 +25,7 @@ Route::prefix('tagihan')->as('tagihan.')->controller(TagihanController::class)->
 
   // Kasir: semua role penagihan (1, 2, 3, 6, 7)
   Route::post('/bayar/{id}', 'bayar')->name('bayar');
+  Route::post('/ganti-paket/{id}', 'gantiPaket')->name('ganti-paket');
 
   Route::get('/{id}', 'show')->name('show');
 });
