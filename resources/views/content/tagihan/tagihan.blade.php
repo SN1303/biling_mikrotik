@@ -553,6 +553,11 @@
       // Reset Catatan
       $('#keterangan_bayar').val('');
 
+      // Ganti Paket: isi paket sekarang, tutup panel, reset pilihan
+      $('#gp-paket-sekarang').text(billData.paket_nama || '-');
+      $('#panel-ganti-paket').hide();
+      $('#select-paket-baru').val('');
+
       // Tampilkan Modal
       const modalEl = document.getElementById('modalBayar');
       if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
@@ -589,6 +594,86 @@
 
     $(document).on('click', '#btn-mode-bayar-semua', function() {
       setPaymentMode('all');
+    });
+
+    // Ganti Paket di modal kasir
+    $(document).on('click', '#btn-ganti-paket', function() {
+      $('#panel-ganti-paket').toggle();
+    });
+
+    $(document).on('click', '#btn-konfirmasi-ganti-paket', function() {
+      const tagihanId = $('#tagihan_id').val();
+      const idPaket = $('#select-paket-baru').val();
+      const namaPaket = $('#select-paket-baru option:selected').text();
+
+      if (!idPaket) {
+        Swal.fire({ icon: 'warning', title: 'Pilih paket dulu', text: 'Pilih paket baru terlebih dahulu.' });
+        return;
+      }
+
+      Swal.fire({
+        icon: 'question',
+        title: 'Ganti paket?',
+        text: `Ganti paket ke ${namaPaket}? Tagihan bulan berjalan akan ikut harga paket baru.`,
+        showCancelButton: true,
+        confirmButtonText: 'Ya, Ganti',
+        cancelButtonText: 'Batal'
+      }).then((result) => {
+        if (!result.isConfirmed) return;
+
+        if (window.GlobalLoading) {
+          GlobalLoading.show();
+        }
+
+        $.ajax({
+          url: `{{ url('tagihan/ganti-paket') }}/${tagihanId}`,
+          type: 'POST',
+          data: {
+            _token: '{{ csrf_token() }}',
+            idPaket: idPaket
+          },
+          success: function(res) {
+            if (window.GlobalLoading) {
+              GlobalLoading.hide();
+            }
+
+            if (!res.success) {
+              Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal mengganti paket.' });
+              return;
+            }
+
+            const mikrotikGagal = res.data && res.data.mikrotik === 'gagal';
+            const pesan = (res.message || 'Paket berhasil diganti.') +
+              (mikrotikGagal ? '\n\nPeringatan: profil MikroTik gagal diperbarui, perlu sinkron ulang.' : '');
+
+            Swal.fire({
+              icon: mikrotikGagal ? 'warning' : 'success',
+              title: 'Paket Diganti',
+              text: pesan
+            });
+
+            // Muat ulang rincian agar badge paket, total & sisa ter-refresh
+            $.get(`{{ url('tagihan') }}/${tagihanId}`, function(res2) {
+              if (res2.success) {
+                bukaModalKasir(tagihanId, res2.data);
+              }
+            }).fail(function() {
+              Swal.fire({
+                icon: 'warning',
+                title: 'Perhatian',
+                text: 'Paket sudah diganti, tetapi gagal memuat angka terbaru. Muat ulang halaman.'
+              });
+            });
+          },
+          error: function(xhr) {
+            if (window.GlobalLoading) {
+              GlobalLoading.hide();
+            }
+            const msg = (xhr.responseJSON && xhr.responseJSON.message) || 'Gagal mengganti paket.';
+            Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+          }
+        });
+      });
     });
 
     // Fungsi Ganti Metode Pembayaran Kasir
@@ -1454,6 +1539,24 @@
 
         <form id="form-bayar">
           <input type="hidden" id="tagihan_id" name="tagihan_id" value="">
+          <!-- Ganti Paket -->
+          <div class="mb-2">
+            <button type="button" id="btn-ganti-paket" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.72rem;">
+              <i class="mdi mdi-swap-horizontal me-1"></i>Ganti Paket
+            </button>
+            <div id="panel-ganti-paket" class="card border rounded-3 p-2 mt-2" style="display: none;">
+              <div class="small text-muted mb-1">Paket saat ini: <span id="gp-paket-sekarang" class="fw-bold text-dark">-</span></div>
+              <select id="select-paket-baru" class="form-select form-select-sm mb-2">
+                <option value="">-- Pilih paket baru --</option>
+                @foreach ($pakets as $p)
+                  <option value="{{ $p->id }}">{{ $p->nama }} (Rp {{ number_format($p->price, 0, ',', '.') }})</option>
+                @endforeach
+              </select>
+              <button type="button" id="btn-konfirmasi-ganti-paket" class="btn btn-sm btn-primary w-100">
+                <i class="mdi mdi-check me-1"></i>Konfirmasi Ganti Paket
+              </button>
+            </div>
+          </div>
           <!-- Step 1: Pilih Metode Bayar (Compact Row) -->
           <div class="mb-3">
             <label class="form-label fw-bold text-dark small mb-1">
