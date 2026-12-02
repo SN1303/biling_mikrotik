@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Lamtim_diskon;
 use App\Models\Lamtim_paket;
 use App\Models\Lamtim_tagihans;
 use App\Models\Lamtim_transaksi;
@@ -85,6 +86,131 @@ class TagihanService
     $baris[] = "Waktu: {$d['waktu']}";
 
     return implode("\n", $baris);
+  }
+
+  /**
+   * Ganti paket pelanggan: tagihan bulan berjalan (bila belum lunas) ikut harga baru,
+   * tunggakan bulan lalu tidak diubah. MikroTik & Telegram dipanggil setelah commit.
+   */
+  public function gantiPaket(string $encryptedTagihanId, int $idPaketBaru): array
+  {
+    $bulanNama = [1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    $bulanPendek = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    $rp = fn($n) => 'Rp ' . number_format((float)$n, 0, ',', '.');
+
+    $tagihan = Lamtim_tagihans::find(decrypt($encryptedTagihanId));
+    if (!$tagihan) {
+      return $this->errorResponse('Tagihan tidak ditemukan');
+    }
+    $idUser = $tagihan->idUser;
+
+    $paketBaru = Lamtim_paket::find($idPaketBaru);
+    if (!$paketBaru) {
+      return $this->errorResponse('Paket tidak ditemukan');
+    }
+
+    $user = User::with(['user_mikrotik', 'user_detail'])->find($idUser);
+    $um = $user?->user_mikrotik;
+    if (!$um) {
+      return $this->errorResponse('Data layanan pelanggan tidak ditemukan');
+    }
+    $paketLama = Lamtim_paket::find($um->idPaket);
+
+    $bulan = now()->month;
+    $tahun = now()->year;
+    $diskon = (float) (Lamtim_diskon::where('idUser', $idUser)->where('bulan', $bulan)->where('tahun', $tahun)
+      ->whereNull('deleted_at')->first()?->nominal ?? $um->diskon ?? 0);
+    $persenPpn = ((int) $user->user_detail?->statusPpn === 1) ? (float) config('billing.ppn', 11) : 0.0;
+
+    $berjalan = Lamtim_tagihans::where('idUser', $idUser)->where('bulan', $bulan)->where('tahun', $tahun)->first();
+    $rencana = self::rencanaGantiTagihan(
+      $berjalan === null ? null : (int) $berjalan->statusBayar,
+      (float) ($berjalan->terbayar ?? 0),
+      (float) $paketBaru->price,
+      $diskon,
+      $persenPpn
+    );
+    $totalLama = (float) ($berjalan->total ?? 0);
+    $petugas = Auth::user()?->name ?? 'Sistem';
+
+    DB::transaction(function () use ($um, $paketBaru, $berjalan, $rencana, $petugas) {
+      $um->update(['idPaket' => $paketBaru->id, 'idKategori' => $paketBaru->idKategori]);
+
+      if ($rencana !== null) {
+        $ubah = [
+          'harga' => $rencana['harga'],
+          'ppn' => $rencana['ppn'],
+          'diskon' => $rencana['diskon'],
+          'total' => $rencana['total'],
+          'statusBayar' => $rencana['statusBayar'],
+        ];
+        if ($rencana['lunasKarenaCicilan']) {
+          $ubah += ['tglBayar' => now(), 'prosesBy' => Auth::id(), 'prosesNama' => $petugas];
+        }
+        $berjalan->update($ubah);
+      }
+    });
+
+    $mikrotikStatus = 'dilewati';
+    if ($um->idMikrotik && $um->namaMikrotikUser) {
+      $hasil = app(MikrotikService::class)->setPppoeProfile((int) $um->idMikrotik, $um->namaMikrotikUser, $paketBaru->kode);
+      $mikrotikStatus = !empty($hasil['success']) ? 'ok' : 'gagal';
+    }
+
+    $terbaru = Lamtim_tagihans::where('idUser', $idUser)->where('bulan', $bulan)->where('tahun', $tahun)->first();
+    $sisa = fn($t) => max(0, (float) $t->total - (float) $t->terbayar);
+
+    $belum = Lamtim_tagihans::where('idUser', $idUser)->where('statusBayar', 0)->get();
+    $lama = $belum->reject(fn($t) => (int) $t->bulan === $bulan && (int) $t->tahun === $tahun);
+    $tunggakanLama = $lama->sum($sisa);
+    $totalBelum = $tunggakanLama + ($terbaru && (int) $terbaru->statusBayar === 0 ? $sisa($terbaru) : 0);
+
+    if ($rencana !== null) {
+      $dampak = $rp($totalLama) . ' → ' . $rp($rencana['total']);
+    } elseif ($berjalan) {
+      $dampak = 'sudah lunas, tidak diubah (berlaku mulai ' . $bulanNama[now()->addMonthNoOverflow()->month] . ')';
+    } else {
+      $dampak = 'belum terbit (berlaku bulan depan)';
+    }
+
+    $telegram = app(TelegramService::class);
+    if ($telegram->aktif()) {
+      $telegram->kirim(self::pesanGantiPaket([
+        'nama' => $user->name,
+        'julukan' => $user->julukan,
+        'pppoe' => $um->namaMikrotikUser,
+        'paketLamaNama' => $paketLama?->nama ?? '-',
+        'paketLamaHarga' => $paketLama?->price ?? 0,
+        'paketBaruNama' => $paketBaru->nama,
+        'paketBaruHarga' => $paketBaru->price,
+        'periodeBerjalan' => $bulanNama[$bulan] . ' ' . $tahun,
+        'tagihanDampak' => $dampak,
+        'tunggakanLama' => $tunggakanLama,
+        'totalBelum' => $totalBelum,
+        'bulanTunggakan' => $lama->map(fn($t) => $bulanPendek[(int) $t->bulan])->implode(', '),
+        'mikrotikStatus' => $mikrotikStatus,
+        'petugas' => $petugas,
+        'waktu' => now()->format('d/m/Y H:i'),
+      ]));
+    }
+
+    $pesanMikrotik = match ($mikrotikStatus) {
+      'ok' => 'profil MikroTik terpasang',
+      'gagal' => 'GAGAL push profil MikroTik, perlu sync ulang',
+      default => 'MikroTik dilewati (tidak ada data PPPoE)',
+    };
+
+    return $this->successResponse([
+      'bill' => $terbaru ? [
+        'harga' => $terbaru->harga,
+        'ppn' => $terbaru->ppn,
+        'total' => $terbaru->total,
+        'terbayar' => $terbaru->terbayar,
+        'sisa' => $sisa($terbaru),
+        'statusBayar' => (int) $terbaru->statusBayar,
+      ] : null,
+      'mikrotik' => $mikrotikStatus,
+    ], "Paket diganti ke {$paketBaru->nama}; {$pesanMikrotik}");
   }
 
   public function deleteByEncryptedId($encryptedId)
