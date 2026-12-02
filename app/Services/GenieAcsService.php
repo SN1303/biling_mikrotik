@@ -94,7 +94,7 @@ class GenieAcsService
   /** Minta ONT melapor ulang virtual parameter dan WiFi-nya. @return 'selesai'|'antri'|'terkirim' */
   public function refresh(array $ont): string
   {
-    $nama = array_map(fn($vp) => "VirtualParameters.$vp", ['pppoeUsername', 'RXPower', 'getSerialNumber', 'WlanPassword', 'IPTR069', 'pppoeIP']);
+    $nama = array_map(fn($vp) => "VirtualParameters.$vp", ['pppoeUsername', 'RXPower', 'getSerialNumber', 'WlanPassword', 'IPTR069', 'pppoeIP', 'activedevices']);
     return $this->task($ont['id'], ['name' => 'getParameterValues', 'parameterNames' => [
       ...$nama,
       'InternetGatewayDevice.DeviceInfo.UpTime',
@@ -257,6 +257,8 @@ class GenieAcsService
       'pppoe' => $vp('pppoeUsername'),
       // IP untuk remote web ONT: IP manajemen TR-069, cadangannya IP PPPoE
       'ip' => $vp('IPTR069') ?? $vp('pppoeIP'),
+      // Jumlah perangkat terhubung dari VP activedevices (andal walau ONT tak isi tabel Hosts)
+      'perangkatAktif' => is_numeric($ad = $vp('activedevices')) ? (int) $ad : null,
       'hosts' => $hosts,
       'login' => [
         'admin' => ['user' => $vp('superAdmin'), 'pass' => $vp('superPassword')],
