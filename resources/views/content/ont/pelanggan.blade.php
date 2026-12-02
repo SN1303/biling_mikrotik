@@ -210,7 +210,7 @@
 
         <dt class="col-sm-3 col-xl-2">IP ONT / PPPoE</dt>
         <dd class="col-sm-9 col-xl-10 text-break">
-          <code>{{ $ont['ip'] ?? ($pelanggan->user_mikrotik->localAdress ?? '-') }}</code>
+          <code>{{ $ont['ip'] ?? ($pelanggan->user_mikrotik?->localAdress ?? '-') }}</code>
         </dd>
 
         @if (($ont['uptime'] ?? null) !== null)
