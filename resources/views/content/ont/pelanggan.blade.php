@@ -208,6 +208,23 @@
         <dt class="col-sm-3 col-xl-2">PPPoE</dt>
         <dd class="col-sm-9 col-xl-10 text-break">{{ $ont['pppoe'] ?? '-' }}</dd>
 
+        <dt class="col-sm-3 col-xl-2">IP ONT / PPPoE</dt>
+        <dd class="col-sm-9 col-xl-10 text-break">
+          <code>{{ $ont['ip'] ?? ($pelanggan->user_mikrotik->localAdress ?? '-') }}</code>
+        </dd>
+
+        @if (($ont['uptime'] ?? null) !== null)
+        @php
+          $u = (int) $ont['uptime'];
+          $hari = intdiv($u, 86400);
+          $jam = intdiv($u % 86400, 3600);
+          $menit = intdiv($u % 3600, 60);
+          $uptimeTeks = trim(($hari ? "{$hari} hari " : '') . ($jam ? "{$jam} jam " : '') . "{$menit} menit");
+        @endphp
+        <dt class="col-sm-3 col-xl-2">Uptime ONT</dt>
+        <dd class="col-sm-9 col-xl-10">{{ $uptimeTeks }}</dd>
+        @endif
+
         @foreach (array_filter(['24' => ['WiFi 2,4 GHz', 'ssid', 'password'], '5' => $dualBand ? ['WiFi 5 GHz', 'ssid5', 'password5'] : null]) as $pita => [$judul, $kSsid, $kPass])
         <dt class="col-sm-3 col-xl-2">{{ $judul }}</dt>
         <dd class="col-sm-9 col-xl-10">
@@ -228,6 +245,48 @@
 </div>
 
 @if ($ont)
+@php $hosts = $ont['hosts'] ?? []; $hostsAktif = count(array_filter($hosts, fn($h) => !empty($h['aktif']))); @endphp
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h6 class="mb-0">Perangkat Terhubung</h6>
+    <span class="badge bg-label-primary">{{ $hostsAktif }} aktif / {{ count($hosts) }} total</span>
+  </div>
+  <div class="card-body p-0">
+    @if (empty($hosts))
+      <p class="text-muted small p-3 mb-0">Belum ada data perangkat terhubung — tekan <strong>Refresh</strong> di atas untuk menarik daftar terbaru.</p>
+    @else
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Perangkat</th>
+              <th>IP Address</th>
+              <th>MAC Address</th>
+              <th>Koneksi</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach ($hosts as $h)
+            <tr>
+              <td class="text-break">{{ $h['nama'] !== '' ? $h['nama'] : '-' }}</td>
+              <td><code>{{ $h['ip'] !== '' ? $h['ip'] : '-' }}</code></td>
+              <td><code>{{ $h['mac'] !== '' ? $h['mac'] : '-' }}</code></td>
+              <td>{{ $h['iface'] !== '' ? $h['iface'] : '-' }}</td>
+              <td>
+                <span class="badge bg-label-{{ $h['aktif'] ? 'success' : 'secondary' }}">
+                  {{ $h['aktif'] ? 'Aktif' : 'Tidak Aktif' }}
+                </span>
+              </td>
+            </tr>
+            @endforeach
+          </tbody>
+        </table>
+      </div>
+    @endif
+  </div>
+</div>
+
 <div class="card mb-4">
   <div class="card-header"><h6 class="mb-0">Ganti WiFi</h6></div>
   @if (!$ont['jalurWifi']['ssid'])
