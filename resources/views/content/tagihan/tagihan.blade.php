@@ -637,6 +637,11 @@
               GlobalLoading.hide();
             }
 
+            if (!res.success) {
+              Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal mengganti paket.' });
+              return;
+            }
+
             const mikrotikGagal = res.data && res.data.mikrotik === 'gagal';
             const pesan = (res.message || 'Paket berhasil diganti.') +
               (mikrotikGagal ? '\n\nPeringatan: profil MikroTik gagal diperbarui, perlu sinkron ulang.' : '');
@@ -652,6 +657,12 @@
               if (res2.success) {
                 bukaModalKasir(tagihanId, res2.data);
               }
+            }).fail(function() {
+              Swal.fire({
+                icon: 'warning',
+                title: 'Perhatian',
+                text: 'Paket sudah diganti, tetapi gagal memuat angka terbaru. Muat ulang halaman.'
+              });
             });
           },
           error: function(xhr) {
