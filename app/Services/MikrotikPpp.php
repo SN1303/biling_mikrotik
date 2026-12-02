@@ -8,10 +8,31 @@ namespace App\Services;
  */
 class MikrotikPpp
 {
+  /** @var array<int, array<string, string>> */
+  private array $ipAktifCache = [];
+
   /** @return list<string> username yang sedang tersambung */
   public function aktif(int $idMikrotik): array
   {
-    return array_values(array_filter(array_map(fn($r) => $r['name'] ?? null, $this->baca($idMikrotik, '/ppp/active/print'))));
+    $rows = $this->baca($idMikrotik, '/ppp/active/print');
+    $ips = [];
+    $names = [];
+    foreach ($rows as $r) {
+      if (!empty($r['name'])) {
+        $names[] = $r['name'];
+        if (!empty($r['address'])) {
+          $ips[$r['name']] = $r['address'];
+        }
+      }
+    }
+    $this->ipAktifCache[$idMikrotik] = $ips;
+    return $names;
+  }
+
+  /** @return array<string, string> username => IP address sesi aktif terakhir yang dibaca */
+  public function aktifIp(int $idMikrotik): array
+  {
+    return $this->ipAktifCache[$idMikrotik] ?? [];
   }
 
   /** @return array<string,bool> username => secret dinonaktifkan */

@@ -72,6 +72,7 @@ class NotifikasiPpp
     }
 
     $aktif = array_flip($aktif);
+    $ipAktif = $this->ppp->aktifIp($idMikrotik);
     // Pelanggan tanpa idMikrotik hanya bisa dipastikan bila MikroTik aktif cuma satu
     $satuMikrotik = Lamtim_mikrotik::where('isActive', 1)->count() <= 1;
     $pelanggan = Lamtim_user_mikrotik_details::whereNotNull('namaMikrotikUser')
@@ -83,6 +84,10 @@ class NotifikasiPpp
       if (isset($aktif[$p->namaMikrotikUser])) {
         if ($p->ppp_online !== 1 && $p->ppp_online !== true) {
           $ubah = ['ppp_online' => 1] + ($p->ppp_dikabari ? [] : ['ppp_offline_sejak' => null]);
+        }
+        $ipBaru = $ipAktif[$p->namaMikrotikUser] ?? null;
+        if ($ipBaru !== null && $ipBaru !== '' && $p->localAdress !== $ipBaru) {
+          $ubah['localAdress'] = $ipBaru;
         }
       } elseif (!array_key_exists($p->namaMikrotikUser, $secret)) {
         // Secret sudah dihapus di MikroTik: bukan gangguan, jangan dilaporkan offline
