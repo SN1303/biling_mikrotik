@@ -98,7 +98,7 @@ class GenieAcsService
     return $this->task($ont['id'], ['name' => 'getParameterValues', 'parameterNames' => [
       ...$nama,
       'InternetGatewayDevice.DeviceInfo.UpTime',
-      'InternetGatewayDevice.LANDevice.1.Hosts.Host',
+      'InternetGatewayDevice.LANDevice.1.Hosts.',
       ...array_merge(...array_values($ont['jalurWifi'])),
     ]]);
   }
@@ -215,6 +215,33 @@ class GenieAcsService
         ];
       }
       usort($hosts, fn($a, $b) => ($b['aktif'] <=> $a['aktif']) ?: strcmp($a['ip'], $b['ip']));
+    }
+    if (empty($hosts)) {
+      $wlan = $d['InternetGatewayDevice']['LANDevice']['1']['WLANConfiguration'] ?? [];
+      if (is_array($wlan)) {
+        foreach ($wlan as $wIdx => $wObj) {
+          if (!is_numeric($wIdx) || !is_array($wObj) || empty($wObj['AssociatedDevice'])) {
+            continue;
+          }
+          foreach ($wObj['AssociatedDevice'] as $aIdx => $a) {
+            if (!is_numeric($aIdx) || !is_array($a)) {
+              continue;
+            }
+            $ip = (string) ($a['AssociatedDeviceIPAddress']['_value'] ?? '');
+            $mac = (string) ($a['AssociatedDeviceMACAddress']['_value'] ?? '');
+            if ($ip === '' && $mac === '') {
+              continue;
+            }
+            $hosts[] = [
+              'nama' => (string) ($a['X_CT-COM_HostName']['_value'] ?? $a['HostName']['_value'] ?? ''),
+              'ip' => $ip,
+              'mac' => $mac,
+              'aktif' => true,
+              'iface' => ((int) $wIdx === 5) ? 'WLAN 5G' : 'WLAN',
+            ];
+          }
+        }
+      }
     }
 
     return [
