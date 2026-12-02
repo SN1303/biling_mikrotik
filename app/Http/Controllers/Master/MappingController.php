@@ -156,11 +156,16 @@ class MappingController extends Controller
       'paket:id,nama',
       'kategori:id,nama',
       'user:id,name,julukan',
-    ])->select('id', 'idUser', 'idPaket', 'idKategori', 'idOlt', 'idOdc', 'idOdp', 'latitude', 'longitude')
+    ])->select('id', 'idUser', 'idPaket', 'idKategori', 'idOlt', 'idOdc', 'idOdp', 'latitude', 'longitude', 'ppp_online', 'statusIsolir')
       ->get();
-    
+
     // USER nodes
     $users = $details->map(function ($item) {
+      // Status koneksi: isolir > online/offline (dari ppp_online) > offline
+      $status = (int) ($item->statusIsolir ?? 0) === 1
+        ? 'isolir'
+        : ($item->ppp_online !== null ? ((int) $item->ppp_online === 1 ? 'online' : 'offline') : 'offline');
+
       return [
         'id' => $item->id,
         'latitude' => $item->latitude,
@@ -170,6 +175,7 @@ class MappingController extends Controller
         'idOdp' => $item->idOdp,
         'paket' => $item->paket?->nama,
         'kategori' => $item->kategori?->nama,
+        'status' => $status,
         'nama' => ($item->user?->julukan ?? '') . ($item->user?->julukan ? '-' : '') . $item->user?->name,
       ];
     });

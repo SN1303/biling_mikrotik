@@ -508,6 +508,47 @@ $isFlex = true;
     color: #fff;
     border-color: #6c757d;
   }
+
+  /* Legenda keterangan marker */
+  .map-legend {
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    font-size: 11px;
+    color: #1f2937;
+    line-height: 1.5;
+  }
+
+  .map-legend .legend-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #0f172a;
+  }
+
+  .map-legend .legend-sub {
+    font-weight: 600;
+    margin: 5px 0 2px;
+    color: #475569;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 4px;
+  }
+
+  .map-legend .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .map-legend .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid #fff;
+    box-shadow: 0 0 1px rgba(0, 0, 0, 0.4);
+    flex-shrink: 0;
+  }
 </style>
 @endsection
 
@@ -605,27 +646,12 @@ $isFlex = true;
     attribution: '© Google Maps'
   });
 
-  const googleStreets = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-    maxZoom: 21,
-    maxNativeZoom: 20,
-    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
-    attribution: '© Google Maps'
-  });
-
-  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 21,
-    maxNativeZoom: 19,
-    attribution: '© OpenStreetMap'
-  });
-
   // Default aktif: Google Satelit Hybrid
   googleHybrid.addTo(map);
 
   const baseMaps = {
     "Satelit Hybrid": googleHybrid,
-    "Satelit Murni": googleSat,
-    "Google Jalan": googleStreets,
-    "OpenStreetMap": osm
+    "Satelit Murni": googleSat
   };
 
   // Kontrol layer Leaflet bawaan (pojok kanan atas)
@@ -634,14 +660,12 @@ $isFlex = true;
   // Event handler tombol switcher visual
   $(document).on('click', '.btn-map-type', function() {
     const selected = $(this).data('layer');
-    [googleHybrid, googleSat, googleStreets, osm].forEach(l => {
+    [googleHybrid, googleSat].forEach(l => {
       if (map.hasLayer(l)) map.removeLayer(l);
     });
 
     if (selected === 'googleHybrid') googleHybrid.addTo(map);
     else if (selected === 'googleSat') googleSat.addTo(map);
-    else if (selected === 'googleStreets') googleStreets.addTo(map);
-    else if (selected === 'osm') osm.addTo(map);
 
     $('.btn-map-type').removeClass('btn-primary active').addClass('btn-outline-secondary');
     $(this).removeClass('btn-outline-secondary').addClass('btn-primary active');
@@ -652,8 +676,6 @@ $isFlex = true;
     $('.btn-map-type').removeClass('btn-primary active').addClass('btn-outline-secondary');
     if (e.layer === googleHybrid) $('[data-layer="googleHybrid"]').removeClass('btn-outline-secondary').addClass('btn-primary active');
     else if (e.layer === googleSat) $('[data-layer="googleSat"]').removeClass('btn-outline-secondary').addClass('btn-primary active');
-    else if (e.layer === googleStreets) $('[data-layer="googleStreets"]').removeClass('btn-outline-secondary').addClass('btn-primary active');
-    else if (e.layer === osm) $('[data-layer="osm"]').removeClass('btn-outline-secondary').addClass('btn-primary active');
   });
 
   // Custom fullscreen control (native browser API)
@@ -801,6 +823,33 @@ $isFlex = true;
     }
   });
   map.addControl(new L.Control.FilterPanel());
+
+  // Warna status koneksi pelanggan (dipakai marker + popup + legenda)
+  const STATUS_PELANGGAN = {
+    online:  { color: '#22c55e', label: 'Online' },
+    offline: { color: '#ef4444', label: 'Offline' },
+    isolir:  { color: '#f59e0b', label: 'Isolir' },
+  };
+
+  // Legenda keterangan marker (pojok kiri bawah)
+  const Legend = L.Control.extend({
+    options: { position: 'bottomleft' },
+    onAdd: function () {
+      const div = L.DomUtil.create('div', 'map-legend');
+      const row = (c, t) => `<div class="legend-row"><span class="legend-dot" style="background:${c}"></span>${t}</div>`;
+      div.innerHTML =
+        '<div class="legend-title">Keterangan</div>' +
+        row('#ff9800', 'ODC') +
+        row('#008000', 'ODP') +
+        '<div class="legend-sub">Pelanggan</div>' +
+        row(STATUS_PELANGGAN.online.color, 'Online') +
+        row(STATUS_PELANGGAN.offline.color, 'Offline') +
+        row(STATUS_PELANGGAN.isolir.color, 'Isolir');
+      L.DomEvent.disableClickPropagation(div);
+      return div;
+    }
+  });
+  map.addControl(new Legend());
 
   // Marker Server Pusat
   L.marker(centerLatLng)
@@ -1274,9 +1323,10 @@ fetch(`/mapping/json/mapping/show/user`)
       }
 
       else if (item.type === 'USER') {
+        const st = STATUS_PELANGGAN[item.status] || STATUS_PELANGGAN.offline;
         const userIcon = L.divIcon({
           className: '',
-          html: `<span class="custom-marker" style="background-color: blue;"></span>`,
+          html: `<span class="custom-marker" style="background-color: ${st.color};"></span>`,
           iconSize: [16, 16],
           iconAnchor: [8, 8]
         });
@@ -1285,6 +1335,7 @@ fetch(`/mapping/json/mapping/show/user`)
         marker.bindPopup(`<b>USER</b>
         <br>ID User: ${item.idUser}
         <br>Nama: ${item.nama}
+        <br>Status: <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${st.color};margin:0 4px -1px 0;"></span>${st.label}
         <br>Kategori: ${item.kategori}
         <br>Paket: ${item.paket}`);
         allMarkers.push(marker);
@@ -1425,12 +1476,6 @@ fetch(`/mapping/json/mapping/show/user`)
         </button>
         <button type="button" class="btn btn-outline-secondary btn-map-type" data-layer="googleSat" title="Satelit Murni — citra satelit asli">
           <i class="mdi mdi-earth"></i><span class="d-none d-xxl-inline ms-1">Satelit</span>
-        </button>
-        <button type="button" class="btn btn-outline-secondary btn-map-type" data-layer="googleStreets" title="Google Jalan — peta jalan">
-          <i class="mdi mdi-google-maps"></i><span class="d-none d-xxl-inline ms-1">Jalan</span>
-        </button>
-        <button type="button" class="btn btn-outline-secondary btn-map-type" data-layer="osm" title="OpenStreetMap">
-          <i class="mdi mdi-map-outline"></i><span class="d-none d-xxl-inline ms-1">OSM</span>
         </button>
       </div>
 
