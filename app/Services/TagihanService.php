@@ -98,7 +98,11 @@ class TagihanService
     $bulanPendek = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     $rp = fn($n) => 'Rp ' . number_format((float)$n, 0, ',', '.');
 
-    $tagihan = Lamtim_tagihans::find(decrypt($encryptedTagihanId));
+    try {
+      $tagihan = Lamtim_tagihans::find(decrypt($encryptedTagihanId));
+    } catch (\Throwable $e) {
+      return $this->errorResponse('ID tagihan tidak valid');
+    }
     if (!$tagihan) {
       return $this->errorResponse('Tagihan tidak ditemukan');
     }
@@ -122,19 +126,21 @@ class TagihanService
       ->whereNull('deleted_at')->first()?->nominal ?? $um->diskon ?? 0);
     $persenPpn = ((int) $user->user_detail?->statusPpn === 1) ? (float) config('billing.ppn', 11) : 0.0;
 
-    $berjalan = Lamtim_tagihans::where('idUser', $idUser)->where('bulan', $bulan)->where('tahun', $tahun)->first();
-    $rencana = self::rencanaGantiTagihan(
-      $berjalan === null ? null : (int) $berjalan->statusBayar,
-      (float) ($berjalan->terbayar ?? 0),
-      (float) $paketBaru->price,
-      $diskon,
-      $persenPpn
-    );
-    $totalLama = (float) ($berjalan->total ?? 0);
     $petugas = Auth::user()?->name ?? 'Sistem';
 
-    DB::transaction(function () use ($um, $paketBaru, $berjalan, $rencana, $petugas) {
+    [$berjalan, $rencana, $totalLama] = DB::transaction(function () use ($um, $paketBaru, $idUser, $bulan, $tahun, $diskon, $persenPpn, $petugas) {
       $um->update(['idPaket' => $paketBaru->id, 'idKategori' => $paketBaru->idKategori]);
+
+      // Baca dengan kunci: pembayaran yang masuk bersamaan tidak tertimpa.
+      $berjalan = Lamtim_tagihans::where('idUser', $idUser)->where('bulan', $bulan)->where('tahun', $tahun)->lockForUpdate()->first();
+      $rencana = self::rencanaGantiTagihan(
+        $berjalan === null ? null : (int) $berjalan->statusBayar,
+        (float) ($berjalan->terbayar ?? 0),
+        (float) $paketBaru->price,
+        $diskon,
+        $persenPpn
+      );
+      $totalLama = (float) ($berjalan->total ?? 0);
 
       if ($rencana !== null) {
         $ubah = [
@@ -149,12 +155,19 @@ class TagihanService
         }
         $berjalan->update($ubah);
       }
+
+      return [$berjalan, $rencana, $totalLama];
     });
 
     $mikrotikStatus = 'dilewati';
     if ($um->idMikrotik && $um->namaMikrotikUser) {
-      $hasil = app(MikrotikService::class)->setPppoeProfile((int) $um->idMikrotik, $um->namaMikrotikUser, $paketBaru->kode);
-      $mikrotikStatus = !empty($hasil['success']) ? 'ok' : 'gagal';
+      try {
+        $hasil = app(MikrotikService::class)->setPppoeProfile((int) $um->idMikrotik, $um->namaMikrotikUser, $paketBaru->kode);
+        $mikrotikStatus = !empty($hasil['success']) ? 'ok' : 'gagal';
+      } catch (\Throwable $e) {
+        Log::error('gantiPaket: push MikroTik gagal: ' . $e->getMessage());
+        $mikrotikStatus = 'gagal';
+      }
     }
 
     $terbaru = Lamtim_tagihans::where('idUser', $idUser)->where('bulan', $bulan)->where('tahun', $tahun)->first();
