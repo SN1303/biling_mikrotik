@@ -784,7 +784,7 @@
             <div class="alert alert-primary d-flex align-items-center p-2 mb-3" role="alert">
               <i class="mdi mdi-shield-check-outline fs-4 me-2"></i>
               <div class="small">
-                Format: <code>nama@nama_odp</code> (contoh: <code>budi@tji-1</code>). Password disamakan persis dengan username untuk memudahkan teknisi di lapangan.
+                Format: <code>nama@kode_odp</code> (contoh: <code>budi@tji-1</code>). Password disamakan persis dengan username untuk memudahkan teknisi di lapangan.
               </div>
             </div>
 
