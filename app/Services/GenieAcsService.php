@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Http;
 class GenieAcsService
 {
   private const WLAN = 'InternetGatewayDevice.LANDevice.1.WLANConfiguration';
-  private const PROYEKSI = '_id,_deviceId,_lastInform,VirtualParameters,' . self::WLAN . ',Device.WiFi';
+  private const PROYEKSI = '_id,_deviceId,_lastInform,VirtualParameters,' . self::WLAN . ',Device.WiFi,InternetGatewayDevice.DeviceInfo.UpTime,Device.DeviceInfo.UpTime,InternetGatewayDevice.LANDevice.1.Hosts.Host,Device.Hosts.Host';
 
   /**
    * Calon jalur WiFi per pita: TR-098 (indeks 1 = 2,4 GHz, 5 = 5 GHz) lalu TR-181.
@@ -94,8 +94,13 @@ class GenieAcsService
   /** Minta ONT melapor ulang virtual parameter dan WiFi-nya. @return 'selesai'|'antri'|'terkirim' */
   public function refresh(array $ont): string
   {
-    $nama = array_map(fn($vp) => "VirtualParameters.$vp", ['pppoeUsername', 'RXPower', 'getSerialNumber', 'WlanPassword']);
-    return $this->task($ont['id'], ['name' => 'getParameterValues', 'parameterNames' => [...$nama, ...array_merge(...array_values($ont['jalurWifi']))]]);
+    $nama = array_map(fn($vp) => "VirtualParameters.$vp", ['pppoeUsername', 'RXPower', 'getSerialNumber', 'WlanPassword', 'IPTR069', 'pppoeIP']);
+    return $this->task($ont['id'], ['name' => 'getParameterValues', 'parameterNames' => [
+      ...$nama,
+      'InternetGatewayDevice.DeviceInfo.UpTime',
+      'InternetGatewayDevice.LANDevice.1.Hosts.Host',
+      ...array_merge(...array_values($ont['jalurWifi'])),
+    ]]);
   }
 
   /** @return 'selesai'|'antri'|'terkirim' */
@@ -183,16 +188,47 @@ class GenieAcsService
       return null;
     };
 
+    $uptimeRaw = $d['InternetGatewayDevice']['DeviceInfo']['UpTime']['_value']
+      ?? $d['Device']['DeviceInfo']['UpTime']['_value']
+      ?? null;
+    $hostsRaw = $d['InternetGatewayDevice']['LANDevice']['1']['Hosts']['Host']
+      ?? $d['Device']['Hosts']['Host']
+      ?? [];
+    $hosts = [];
+    if (is_array($hostsRaw)) {
+      foreach ($hostsRaw as $k => $h) {
+        if (!is_numeric($k) || !is_array($h)) {
+          continue;
+        }
+        $ip = (string) ($h['IPAddress']['_value'] ?? '');
+        $mac = (string) ($h['MACAddress']['_value'] ?? '');
+        if ($ip === '' && $mac === '') {
+          continue;
+        }
+        $aktifVal = $h['Active']['_value'] ?? true;
+        $hosts[] = [
+          'nama' => (string) ($h['HostName']['_value'] ?? ''),
+          'ip' => $ip,
+          'mac' => $mac,
+          'aktif' => $aktifVal !== false && $aktifVal !== 0 && $aktifVal !== '0' && $aktifVal !== 'false',
+          'iface' => (string) ($h['InterfaceType']['_value'] ?? ''),
+        ];
+      }
+      usort($hosts, fn($a, $b) => ($b['aktif'] <=> $a['aktif']) ?: strcmp($a['ip'], $b['ip']));
+    }
+
     return [
       'id' => $d['_id'],
       'sn' => $vp('getSerialNumber') ?? ($d['_deviceId']['_SerialNumber'] ?? ''),
       'model' => trim(($d['_deviceId']['_Manufacturer'] ?? '') . ' ' . ($d['_deviceId']['_ProductClass'] ?? '')),
       'lastInform' => $lastInform,
       'online' => $lastInform !== null && $lastInform->gt(now()->subMinutes((int) config('services.genieacs.online_menit', 10))),
+      'uptime' => is_numeric($uptimeRaw) ? (int) $uptimeRaw : null,
       'rxPower' => is_numeric($rx) ? (float) $rx : null,
       'pppoe' => $vp('pppoeUsername'),
       // IP untuk remote web ONT: IP manajemen TR-069, cadangannya IP PPPoE
       'ip' => $vp('IPTR069') ?? $vp('pppoeIP'),
+      'hosts' => $hosts,
       'login' => [
         'admin' => ['user' => $vp('superAdmin'), 'pass' => $vp('superPassword')],
         'user' => ['user' => $vp('userAdmin'), 'pass' => $vp('userPassword')],

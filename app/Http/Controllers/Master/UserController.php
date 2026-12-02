@@ -371,6 +371,7 @@ class UserController extends Controller
       'user_detail:id,idUser,idArea,tglDafatar,tglJatuhTempo,statusPpn,statusTagihan,jenisBayar,googleMap,js,identitas,noIdentitas,alamat,keterangan',
       'user_mikrotik.mikrotik:id,nama',
       'user_mikrotik.paket:id,nama',
+      'user_mikrotik.odp:id,nama',
       'user_mikrotik.trafficBulanan' => fn($q) => $q->where('bulan', $bulanIni),
       'fotos:id,idPelanggan,foto,extensi,ukuran,created_at'
     ];
@@ -392,10 +393,30 @@ class UserController extends Controller
     });
 
     $datatable->addColumn('mikrotik', function ($row) {
-      if ($row->user_mikrotik && $row->user_mikrotik->mikrotik) {
-        return $row->user_mikrotik->mikrotik->nama ?? '-';
+      $um = $row->user_mikrotik;
+      if (!$um) {
+        return '<span class="text-muted">-</span>';
       }
-      return '<span class="text-muted">-</span>';
+
+      $namaMt = e($um->mikrotik->nama ?? '-');
+      $badges = '';
+      if ($um->ppp_online === 1 || $um->ppp_online === true) {
+        $badges .= '<span class="badge bg-label-success ms-1" style="font-size:0.65rem;">Online</span>';
+      } elseif ($um->ppp_online === 0 || $um->ppp_online === false) {
+        $badges .= '<span class="badge bg-label-danger ms-1" style="font-size:0.65rem;">Offline</span>';
+      }
+      if ((int) ($um->statusIsolir ?? 0) === 1) {
+        $badges .= '<span class="badge bg-label-warning ms-1" style="font-size:0.65rem;">Isolir</span>';
+      }
+
+      $info = array_filter([
+        $um->namaMikrotikUser ? e($um->namaMikrotikUser) : null,
+        $um->odp?->nama ? e($um->odp->nama) : null,
+        $um->localAdress ? e($um->localAdress) : null,
+      ]);
+      $sub = $info ? '<div class="small text-muted">' . implode(' · ', $info) . '</div>' : '';
+
+      return '<div><div class="fw-semibold text-dark">' . $namaMt . $badges . '</div>' . $sub . '</div>';
     });
 
     $datatable->addColumn('paket', function ($row) {
