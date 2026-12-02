@@ -29,6 +29,29 @@ class TagihanService
     $this->repository = $repository;
   }
 
+  /**
+   * Keputusan tagihan bulan berjalan saat ganti paket (murni, tanpa DB).
+   * null = jangan diubah (tagihan tidak ada / sudah lunas).
+   */
+  public static function rencanaGantiTagihan(?int $statusBayar, float $terbayar, float $priceBaru, float $diskon, float $persenPpn): ?array
+  {
+    if ($statusBayar === null || $statusBayar === 1) {
+      return null;
+    }
+
+    [$ppn, $total] = TagihanRepository::hitungTotal($priceBaru, $diskon, $persenPpn);
+    $lunas = $terbayar >= $total;
+
+    return [
+      'harga' => $priceBaru,
+      'ppn' => $ppn,
+      'diskon' => $diskon,
+      'total' => $total,
+      'statusBayar' => $lunas ? 1 : 0,
+      'lunasKarenaCicilan' => $lunas,
+    ];
+  }
+
   public function deleteByEncryptedId($encryptedId)
   {
     try {
