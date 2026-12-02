@@ -9,11 +9,11 @@ use Illuminate\Support\Str;
 class PppoeService
 {
     /**
-     * Generate username dan password PPPoE berdasarkan nama pelanggan dan ODP (ID atau Nama ODP)
+     * Generate username dan password PPPoE berdasarkan nama pelanggan dan ODP (ID atau Kode ODP)
      * Aturan:
-     * - Username: <nama_slug>@<nama_odp> (mengambil NAMA ODP, mempertahankan tanda strip -)
+     * - Username: <nama_slug>@<kode_odp> (mengambil KODE ODP, mempertahankan tanda strip -)
      * - Password: Sama persis dengan username (mempermudah teknisi lapangan)
-     * - Anti-duplikasi otomatis: <nama_slug>2@<nama_odp>, dst.
+     * - Anti-duplikasi otomatis: <nama_slug>2@<kode_odp>, dst.
      *
      * @param string $name
      * @param string|int|null $odpParam
@@ -33,24 +33,24 @@ class PppoeService
             if (is_numeric($odpParam)) {
                 $odpRecord = Lamtim_odp::find($odpParam);
                 if ($odpRecord) {
-                    // Prioritaskan NAMA ODP (bukan kode)
-                    $odpName = !empty($odpRecord->nama) ? $odpRecord->nama : $odpRecord->kode;
+                    // Prioritaskan KODE ODP (bukan nama)
+                    $odpName = !empty($odpRecord->kode) ? $odpRecord->kode : $odpRecord->nama;
                 }
             } else {
-                // Cek kemungkinan ID terenkripsi atau teks nama langsung
+                // Cek kemungkinan ID terenkripsi atau teks kode langsung
                 try {
                     $decrypted = decrypt($odpParam);
                     $odpRecord = Lamtim_odp::find($decrypted);
                     if ($odpRecord) {
-                        $odpName = !empty($odpRecord->nama) ? $odpRecord->nama : $odpRecord->kode;
+                        $odpName = !empty($odpRecord->kode) ? $odpRecord->kode : $odpRecord->nama;
                     } else {
                         $odpName = (string) $odpParam;
                     }
                 } catch (\Exception $e) {
-                    // Cari berdasarkan nama atau kode ODP di database
-                    $odpRecord = Lamtim_odp::where('nama', $odpParam)->orWhere('kode', $odpParam)->first();
+                    // Cari berdasarkan kode atau nama ODP di database
+                    $odpRecord = Lamtim_odp::where('kode', $odpParam)->orWhere('nama', $odpParam)->first();
                     if ($odpRecord) {
-                        $odpName = !empty($odpRecord->nama) ? $odpRecord->nama : $odpRecord->kode;
+                        $odpName = !empty($odpRecord->kode) ? $odpRecord->kode : $odpRecord->nama;
                     } else {
                         $odpName = (string) $odpParam;
                     }
@@ -58,7 +58,7 @@ class PppoeService
             }
         }
 
-        // Sanitasi NAMA ODP: huruf kecil, pertahankan pemisah strip (-)
+        // Sanitasi KODE ODP: huruf kecil, pertahankan pemisah strip (-)
         $cleanOdpName = Str::slug($odpName, '-');
         if (empty($cleanOdpName)) {
             $cleanOdpName = 'odp';
