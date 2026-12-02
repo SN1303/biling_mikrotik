@@ -65,7 +65,9 @@ class TagihanController extends Controller
     $currentMonth = (int) date('n');
     $currentYear  = (int) date('Y');
 
-    return view('content.tagihan.tagihan', compact('filterData', 'currentMonth', 'currentYear'));
+    $pakets = \App\Models\Lamtim_paket::where('isActive', 1)->where('price', '>', 0)->get(['id', 'nama', 'price', 'kode']);
+
+    return view('content.tagihan.tagihan', compact('filterData', 'currentMonth', 'currentYear', 'pakets'));
   }
 
   public function json(Request $request)
