@@ -1405,14 +1405,14 @@ fetch(`/mapping/json/mapping/show/user`)
       <div class="vr mx-1 d-none d-md-inline" style="height: 22px;"></div>
 
       <div class="btn-group btn-group-sm shadow-xs" role="group" aria-label="Toggle Label">
-        <button type="button" class="btn btn-secondary" onclick="toggleDistanceLabels()" id="toggle-distance" title="Toggle Label Jarak">
-          <i class="mdi mdi-ruler me-1"></i> <span id="distance-label-text">Sembunyikan</span> Jarak
+        <button type="button" class="btn btn-secondary" onclick="toggleDistanceLabels()" id="toggle-distance" title="Tampilkan / sembunyikan label jarak">
+          <i class="mdi mdi-ruler"></i><span class="d-none d-xxl-inline ms-1"><span id="distance-label-text">Sembunyikan</span> Jarak</span>
         </button>
-        <button type="button" class="btn btn-outline-secondary" onclick="toggleNameLabels()" id="toggle-name" title="Toggle Nama ODP/ODC">
-          <i class="mdi mdi-label-outline me-1"></i> <span id="name-label-text">Tampilkan</span> Nama
+        <button type="button" class="btn btn-outline-secondary" onclick="toggleNameLabels()" id="toggle-name" title="Tampilkan / sembunyikan nama ODC & ODP">
+          <i class="mdi mdi-label-outline"></i><span class="d-none d-xxl-inline ms-1"><span id="name-label-text">Tampilkan</span> Nama</span>
         </button>
-        <button type="button" class="btn btn-outline-info" onclick="toggleUserNameLabels()" id="toggle-user-name" title="Toggle Nama Pelanggan">
-          <i class="mdi mdi-account-circle-outline me-1"></i> <span id="user-name-label-text">Tampilkan</span> Pelanggan
+        <button type="button" class="btn btn-outline-info" onclick="toggleUserNameLabels()" id="toggle-user-name" title="Tampilkan / sembunyikan nama pelanggan">
+          <i class="mdi mdi-account-circle-outline"></i><span class="d-none d-xxl-inline ms-1"><span id="user-name-label-text">Tampilkan</span> Pelanggan</span>
         </button>
       </div>
     </div>
@@ -1420,17 +1420,17 @@ fetch(`/mapping/json/mapping/show/user`)
     {{-- Right: Mode Peta & Shortcut Tab Baru --}}
     <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
       <div class="btn-group btn-group-sm shadow-xs" role="group" id="map-layer-switcher">
-        <button type="button" class="btn btn-primary active btn-map-type" data-layer="googleHybrid" title="Peta Satelit dengan Nama Jalan">
-          <i class="mdi mdi-satellite-variant me-1"></i> Satelit Hybrid
+        <button type="button" class="btn btn-primary active btn-map-type" data-layer="googleHybrid" title="Satelit Hybrid — citra satelit dengan nama jalan">
+          <i class="mdi mdi-satellite-variant"></i><span class="d-none d-xxl-inline ms-1">Hybrid</span>
         </button>
-        <button type="button" class="btn btn-outline-secondary btn-map-type" data-layer="googleSat" title="Citra Satelit Asli">
-          <i class="mdi mdi-earth me-1"></i> Satelit Murni
+        <button type="button" class="btn btn-outline-secondary btn-map-type" data-layer="googleSat" title="Satelit Murni — citra satelit asli">
+          <i class="mdi mdi-earth"></i><span class="d-none d-xxl-inline ms-1">Satelit</span>
         </button>
-        <button type="button" class="btn btn-outline-secondary btn-map-type" data-layer="googleStreets" title="Peta Jalan Google Maps">
-          <i class="mdi mdi-google-maps me-1"></i> Google Jalan
+        <button type="button" class="btn btn-outline-secondary btn-map-type" data-layer="googleStreets" title="Google Jalan — peta jalan">
+          <i class="mdi mdi-google-maps"></i><span class="d-none d-xxl-inline ms-1">Jalan</span>
         </button>
-        <button type="button" class="btn btn-outline-secondary btn-map-type" data-layer="osm" title="Peta OpenStreetMap">
-          <i class="mdi mdi-map-outline me-1"></i> OSM
+        <button type="button" class="btn btn-outline-secondary btn-map-type" data-layer="osm" title="OpenStreetMap">
+          <i class="mdi mdi-map-outline"></i><span class="d-none d-xxl-inline ms-1">OSM</span>
         </button>
       </div>
 
