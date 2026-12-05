@@ -57,7 +57,7 @@ class GantiPaketServiceTest extends TestCase
       public array $teks = [];
       public bool $aktif = true;
       public function aktif(): bool { return $this->aktif; }
-      public function kirim(string $teks): bool { $this->teks[] = $teks; return true; }
+      public function kirim(string $teks, bool $html = false): bool { $this->teks[] = $teks; return true; }
     };
     $this->app->instance(MikrotikService::class, $this->mikrotik);
     $this->app->instance(TelegramService::class, $this->telegram);
