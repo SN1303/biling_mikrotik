@@ -54,7 +54,7 @@ class GantiPaketEndpointTest extends TestCase
     });
     $this->app->instance(TelegramService::class, new class extends TelegramService {
       public function aktif(): bool { return false; }
-      public function kirim(string $teks): bool { return true; }
+      public function kirim(string $teks, bool $html = false): bool { return true; }
     });
   }
 
