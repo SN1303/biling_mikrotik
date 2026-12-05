@@ -16,6 +16,14 @@ use Illuminate\Support\Collection;
  */
 class NotifikasiPpp
 {
+  private const GARIS = '━━━━━━━━━━━━━━━━';
+
+  /** @var array<string,int> namaMikrotikUser => detik sesi terakhir sebelum putus */
+  private array $uptime = [];
+
+  /** @var array<int,int> id detail => total byte bulan ini */
+  private array $pemakaian = [];
+
   public function __construct(private TelegramService $telegram, private MikrotikPpp $ppp)
   {
   }
@@ -31,15 +39,22 @@ class NotifikasiPpp
       ->where('ppp_online', 0)->where('ppp_dikabari', 0)
       ->where('ppp_offline_sejak', '<=', now()->subMinutes((int) config('services.ppp_notif.jeda_menit', 10)))
       ->get();
+    $this->uptime = [];
     $baru = $this->saringDenganMikrotik($baru);
     $pulih = Lamtim_user_mikrotik_details::with('user:id,name')->where('ppp_online', 1)->where('ppp_dikabari', 1)->get();
 
     if ($baru->isEmpty() && $pulih->isEmpty()) {
       return null;
     }
+    $this->pemakaian = Lamtim_ppp_traffic_bulanan::where('bulan', now()->format('Y-m'))
+      ->whereIn('id_user_mikrotik_detail', $baru->pluck('id')->merge($pulih->pluck('id')))
+      ->selectRaw('id_user_mikrotik_detail, bytes_in + bytes_out AS total')
+      ->pluck('total', 'id_user_mikrotik_detail')->map(fn($v) => (int) $v)->all();
 
-    $teks = trim($this->blokOffline($baru) . "\n\n" . $this->blokPulih($pulih));
-    if (!$this->telegram->kirim($teks)) {
+    $teks = implode("\n" . self::GARIS . "\n", array_filter([
+      $this->kepala($baru->count(), $pulih->count()), $this->blokOffline($baru), $this->blokPulih($pulih),
+    ]));
+    if (!$this->telegram->kirim($teks, true)) {
       return null; // dicoba lagi menit berikutnya; penanda belum diubah
     }
 
@@ -245,6 +260,14 @@ class NotifikasiPpp
       } catch (\RuntimeException) {
         continue;
       }
+      try {
+        // Log urut lama ke baru: entri terakhir per user = sesi yang barusan putus
+        foreach ($this->ppp->logLoggedOut((int) $idMikrotik) as $log) {
+          $this->uptime[$log['user']] = $log['uptime'];
+        }
+      } catch (\Throwable) {
+        // Lama online hanya pelengkap laporan
+      }
       $isolir = $grup->filter(fn($p) => $nonaktif[$p->namaMikrotikUser] ?? false);
       $online = $grup->filter(fn($p) => isset($aktif[$p->namaMikrotikUser]));
       Lamtim_user_mikrotik_details::whereIn('id', $isolir->pluck('id'))->update(['ppp_secret_nonaktif' => 1]);
@@ -255,13 +278,25 @@ class NotifikasiPpp
     return $baru->values();
   }
 
+  private function kepala(int $offline, int $pulih): string
+  {
+    return "📡 <b>LAPORAN JARINGAN</b>\n🕒 " . now()->locale('id')->translatedFormat('d M Y · H:i')
+      . "\n\n🔴 Offline: <b>$offline</b>   🟢 Pulih: <b>$pulih</b>";
+  }
+
+  /** Teks dari database masuk pesan parse_mode HTML: wajib di-escape. */
+  private function e(?string $teks): string
+  {
+    return htmlspecialchars($teks ?? '-', ENT_NOQUOTES);
+  }
+
   private function blokOffline(Collection $baru): string
   {
     if ($baru->isEmpty()) {
       return '';
     }
     $ambang = (int) config('services.ppp_notif.ambang_massal', 3);
-    $baris = ["🔴 Pelanggan offline ({$baru->count()})"];
+    $baris = ['🔴 <b>PELANGGAN OFFLINE</b>'];
 
     // toBase(): groupBy pada Eloquent Collection mengembalikan Eloquent Collection, dan except()
     // di situ mengira isinya Model (memanggil getKey) → error. Base Collection aman.
@@ -275,13 +310,15 @@ class NotifikasiPpp
       // Hitungan massal memakai semua yang sedang offline di ODP itu, termasuk yang sudah dikabari
       $offline = $idOdp ? $this->layak()->where('idOdp', $idOdp)->where('ppp_online', 0)->count() : 0;
       $total = $idOdp ? $this->layak()->where('idOdp', $idOdp)->count() : 0;
-      $judul = $namaOdp === '' ? 'Tanpa ODP' : "ODP $namaOdp";
-      $baris[] = $idOdp && $offline >= $ambang
-        ? "⚠️ $judul: kemungkinan gangguan ($offline dari $total pelanggan offline)"
-        : $judul;
-      foreach ($grup->sortBy(fn($p) => $p->user->name ?? '') as $p) {
-        $baris[] = '• ' . ($p->user->name ?? '-') . " ({$p->namaMikrotikUser}), " . $this->lama($p->ppp_offline_sejak);
+      $baris[] = '📍 <b>' . ($namaOdp === '' ? 'Tanpa ODP' : 'ODP ' . $this->e($namaOdp)) . '</b>';
+      if ($idOdp && $offline >= $ambang) {
+        $baris[] = "⚠️ <i>Kemungkinan gangguan: $offline dari $total offline</i>";
       }
+      $baris[] = $this->tabel($grup, fn($p) => [
+        'Offline' => $this->lama($p->ppp_offline_sejak),
+        'Online' => isset($this->uptime[$p->namaMikrotikUser]) ? $this->durasi($this->uptime[$p->namaMikrotikUser]) : null,
+        'Pakai' => $this->infoPemakaian($p->id),
+      ]);
     }
     return implode("\n", $baris);
   }
@@ -291,16 +328,67 @@ class NotifikasiPpp
     if ($pulih->isEmpty()) {
       return '';
     }
-    $baris = ["🟢 Online lagi ({$pulih->count()})"];
-    foreach ($pulih->sortBy(fn($p) => $p->user->name ?? '') as $p) {
-      $baris[] = '• ' . ($p->user->name ?? '-') . " ({$p->namaMikrotikUser}), offline " . $this->lama($p->ppp_offline_sejak);
+    return "🟢 <b>ONLINE KEMBALI</b>\n" . $this->tabel($pulih, fn($p) => [
+      'Offline' => $this->lama($p->ppp_offline_sejak),
+      'Pakai' => $this->infoPemakaian($p->id),
+    ]);
+  }
+
+  /**
+   * Daftar pelanggan dalam satu blok monospace: nama dan username sebaris, rincian berlabel rata di bawahnya.
+   * @param callable(mixed): array<string,?string> $rincian label => nilai (null = baris dilewati)
+   */
+  private function tabel(Collection $grup, callable $rincian): string
+  {
+    $grup = $grup->sortBy(fn($p) => $p->user->name ?? '')->values();
+    // Nama dipotong supaya kolom username tetap muat di layar HP
+    $nama = $grup->map(fn($p) => mb_strimwidth($p->user->name ?? '-', 0, 16, '…'));
+    $lebarNama = $nama->max(fn($n) => mb_strlen($n));
+    $lebarNo = strlen((string) $grup->count());
+    $indent = str_repeat(' ', $lebarNo + 2);
+
+    $entri = [];
+    foreach ($grup as $i => $p) {
+      $no = str_pad((string) ($i + 1), $lebarNo, ' ', STR_PAD_LEFT);
+      $baris = ["$no. " . $this->e($nama[$i]) . str_repeat(' ', $lebarNama - mb_strlen($nama[$i]) + 2) . $this->e($p->namaMikrotikUser)];
+      foreach (array_filter($rincian($p)) as $label => $nilai) {
+        $baris[] = $indent . str_pad($label, 7) . " : $nilai";
+      }
+      $entri[] = implode("\n", $baris);
     }
-    return implode("\n", $baris);
+    // Baris kosong antarpelanggan supaya tidak terlihat menyatu
+    return '<pre>' . implode("\n\n", $entri) . '</pre>';
+  }
+
+  private function infoPemakaian(int $id): ?string
+  {
+    return isset($this->pemakaian[$id]) ? $this->ukuran($this->pemakaian[$id]) . ' bulan ini' : null;
+  }
+
+  private function ukuran(int $byte): string
+  {
+    foreach (['TB' => 1024 ** 4, 'GB' => 1024 ** 3, 'MB' => 1024 ** 2] as $satuan => $besar) {
+      if ($byte >= $besar) {
+        return number_format($byte / $besar, 1, ',', '.') . " $satuan";
+      }
+    }
+    return number_format($byte / 1024, 0, ',', '.') . ' KB';
   }
 
   private function lama($sejak): string
   {
     $menit = $sejak ? (int) Carbon::parse($sejak)->diffInMinutes(now()) : 0;
     return $menit < 60 ? "$menit menit" : intdiv($menit, 60) . ' jam ' . ($menit % 60) . ' menit';
+  }
+
+  private function durasi(int $detik): string
+  {
+    $hari = intdiv($detik, 86400);
+    $jam = intdiv($detik % 86400, 3600);
+    $menit = intdiv($detik % 3600, 60);
+    if ($hari > 0) {
+      return "$hari hari $jam jam";
+    }
+    return $jam > 0 ? "$jam jam $menit menit" : "$menit menit";
   }
 }
