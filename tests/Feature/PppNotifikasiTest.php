@@ -26,6 +26,8 @@ class PppNotifikasiTest extends TestCase
   public static array $telegram = [];
   /** @var list<string> username yang sedang aktif di MikroTik tiruan */
   public static array $aktif = [];
+  /** @var list<array{time:string,user:string,uptime:int,in:int,out:int,hash:string}> log logged out tiruan */
+  public static array $log = [];
 
   protected function setUp(): void
   {
@@ -41,7 +43,12 @@ class PppNotifikasiTest extends TestCase
     }]);
     self::$secret = [];
     self::$aktif = [];
+    self::$log = [];
     app()->instance(MikrotikPpp::class, new class extends MikrotikPpp {
+      public function logLoggedOut(int $idMikrotik): array
+      {
+        return PppNotifikasiTest::$log;
+      }
       public function aktif(int $idMikrotik): array
       {
         if (PppNotifikasiTest::$secret instanceof \RuntimeException) throw PppNotifikasiTest::$secret;
@@ -91,12 +98,35 @@ class PppNotifikasiTest extends TestCase
     $this->offline('RIZAL', 11);
     $this->offline('BAGOS', 11);
     $teks = $this->jalankan();
-    foreach (['ODP TJI-1', 'RIZAL (rizal@tj)', 'ODP TJI-6', 'BAGOS', '11 menit'] as $isi) {
+    foreach (['ODP TJI-1', 'RIZAL', 'rizal@tj', 'ODP TJI-6', 'BAGOS', '11 menit'] as $isi) {
       $this->assertStringContainsString($isi, $teks);
     }
     $this->assertStringNotContainsString('⚠️', $teks);
     $this->assertSame(1, (int) $this->kol('RIZAL', 'ppp_dikabari'));
     $this->assertNull($this->jalankan());
+  }
+
+  public function test_pesan_html_nama_di_escape(): void
+  {
+    PppEventTest::buatPelanggan('A<B & C', 'ab@tj', $this->mt, null, ['ppp_online' => 0, 'ppp_offline_sejak' => now()->subMinutes(15)]);
+    $teks = $this->jalankan();
+    $this->assertStringContainsString('A&lt;B &amp; C', $teks);
+    $this->assertStringContainsString('<b>PELANGGAN OFFLINE</b>', $teks);
+    Http::assertSent(fn($r) => $r['parse_mode'] === 'HTML');
+  }
+
+  public function test_lama_online_dan_pemakaian_bulan_ini(): void
+  {
+    $log = fn(int $uptime) => ['time' => '', 'user' => 'rizal@tj', 'uptime' => $uptime, 'in' => 0, 'out' => 0, 'hash' => (string) $uptime];
+    self::$log = [$log(60), $log(3 * 86400 + 4 * 3600)]; // entri terakhir yang dipakai
+    DB::table('lamtim_ppp_traffic_bulanans')->insert(['id_user_mikrotik_detail' => $this->p['RIZAL'], 'bulan' => now()->format('Y-m'),
+      'bytes_in' => 10 * 1024 ** 3, 'bytes_out' => (int) (2.4 * 1024 ** 3)]);
+    $this->offline('RIZAL', 15);
+    $this->offline('BAGOS', 15);
+    $teks = $this->jalankan();
+    $this->assertStringContainsString('Online  : 3 hari 4 jam', $teks);
+    $this->assertStringContainsString('Pakai   : 12,4 GB bulan ini', $teks);
+    $this->assertSame(1, substr_count($teks, 'Online  :')); // BAGOS tanpa log: baris Online tidak muncul
   }
 
   public function test_offline_tanpa_odp_tidak_error(): void
@@ -215,6 +245,9 @@ class PppNotifikasiTest extends TestCase
     }
     $this->assertNotNull($this->jalankan());
     $this->assertGreaterThan(1, count(Http::recorded()));
+    foreach (Http::recorded() as [$r]) { // blok <pre> yang terbelah harus ditutup/dibuka lagi per bagian
+      $this->assertSame(substr_count($r['text'], '<pre>'), substr_count($r['text'], '</pre>'));
+    }
     $this->assertSame(0, DB::table('lamtim_user_mikrotik_details')->where('ppp_online', 0)->where('ppp_dikabari', 0)->count());
   }
 

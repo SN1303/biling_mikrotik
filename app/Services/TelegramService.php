@@ -20,7 +20,7 @@ class TelegramService
    * True bila bagian pertama terkirim: bagian berikut yang gagal hanya dicatat di log, supaya
    * pemanggil tidak mengirim ulang bagian yang sudah sampai tiap menit. Tidak pernah melempar exception.
    */
-  public function kirim(string $teks): bool
+  public function kirim(string $teks, bool $html = false): bool
   {
     if (!$this->aktif()) {
       return false;
@@ -28,9 +28,20 @@ class TelegramService
     $token = (string) config('services.telegram.token');
     $url = "https://api.telegram.org/bot$token/sendMessage";
 
-    foreach ($this->pecah($teks) as $ke => $bagian) {
+    $semua = $this->pecah($teks);
+    if ($html) {
+      // Blok <pre> yang terbelah: tutup di bagian ini, buka lagi di bagian berikutnya
+      $terbuka = false;
+      foreach ($semua as $i => $bagian) {
+        $awal = $terbuka ? '<pre>' : '';
+        $terbuka = substr_count($awal . $bagian, '<pre>') > substr_count($bagian, '</pre>');
+        $semua[$i] = $awal . $bagian . ($terbuka ? '</pre>' : '');
+      }
+    }
+    foreach ($semua as $ke => $bagian) {
       try {
-        $res = Http::asForm()->timeout(10)->post($url, ['chat_id' => (string) config('services.telegram.chat_id'), 'text' => $bagian]);
+        $data = ['chat_id' => (string) config('services.telegram.chat_id'), 'text' => $bagian] + ($html ? ['parse_mode' => 'HTML'] : []);
+        $res = Http::asForm()->timeout(10)->post($url, $data);
         $gagal = !$res->successful() || !$res->json('ok') ? 'Telegram menolak pesan: ' . $res->json('description') : null;
       } catch (\Throwable $e) {
         // Pesan exception memuat URL berisi token bot: jangan sampai masuk log
