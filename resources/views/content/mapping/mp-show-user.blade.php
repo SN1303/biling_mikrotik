@@ -62,6 +62,10 @@ $isFlex = true;
       gap: 6px !important;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
+      /* Pudar di kanan: tanda toolbar bisa digeser */
+      -webkit-mask-image: linear-gradient(to right, #000 88%, transparent);
+      mask-image: linear-gradient(to right, #000 88%, transparent);
+      padding-right: 32px !important;
     }
 
     .mapping-toolbar::-webkit-scrollbar {
@@ -98,6 +102,10 @@ $isFlex = true;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
     border: 1px solid #e2e8f0;
     flex-shrink: 0;
+  }
+  html.dark-style .mapping-toolbar {
+    background: var(--mryes-surface, #1e293b);
+    border-color: rgba(255, 255, 255, 0.08);
   }
 
   #map-container {

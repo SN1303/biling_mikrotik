@@ -23,7 +23,6 @@ Route::prefix('user')->as('user.')->controller(UserController::class)->group(fun
   Route::post('/', 'store')->name('store')->middleware('role:1,2');
   Route::get('/{id}/foto', 'showFoto')->name('foto');
   Route::get('/{id}/edit', 'edit')->name('edit')->middleware('role:1,2');
-  Route::get('/{id}', 'show')->name('show');
   Route::post('/{id}', 'update')->name('update')->middleware('role:1,2');
   Route::delete('/{id}', 'destroy')->name('destroy')->middleware('role:1,2');
 });

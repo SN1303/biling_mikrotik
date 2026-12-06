@@ -114,7 +114,7 @@
                         </h5>
                     </div>
                 </div>
-                <div class="row align-items-end">
+                <div class="row g-2 align-items-end">
                     <div class="col-md-4">
                         <label class="form-label fw-bold text-primary">Pilih MikroTik untuk Tarik Data</label>
                         <select id="idMikrotik" class="form-select border-primary">

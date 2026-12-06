@@ -39,8 +39,8 @@
                     <div class="col-md-3">
                         <div class="card border shadow-none h-100 sync-card" id="card-kategori">
                             <div class="card-body text-center p-4">
-                                <div class="avatar avatar-lg bg-label-info mx-auto mb-3">
-                                    <span class="avatar-initial rounded-circle"><i class="mdi mdi-shape-outline mdi-24px"></i></span>
+                                <div class="avatar avatar-lg mx-auto mb-3">
+                                    <span class="avatar-initial rounded-circle bg-label-info"><i class="mdi mdi-shape-outline mdi-24px"></i></span>
                                 </div>
                                 <h5 class="mb-2">1. Verifikasi Kategori</h5>
                                 <p class="text-muted small">Memastikan data kategori paket tersedia di sistem untuk pengelompokan.</p>
@@ -59,8 +59,8 @@
                     <div class="col-md-3">
                         <div class="card border shadow-none h-100 sync-card" id="card-jaringan">
                             <div class="card-body text-center p-4">
-                                <div class="avatar avatar-lg bg-label-primary mx-auto mb-3">
-                                    <span class="avatar-initial rounded-circle"><i class="mdi mdi-lan mdi-24px"></i></span>
+                                <div class="avatar avatar-lg mx-auto mb-3">
+                                    <span class="avatar-initial rounded-circle bg-label-primary"><i class="mdi mdi-lan mdi-24px"></i></span>
                                 </div>
                                 <h5 class="mb-2">2. Sinkron Jaringan</h5>
                                 <p class="text-muted small">Mengambil data IP Pool dan Address List dari MikroTik.</p>
@@ -79,8 +79,8 @@
                     <div class="col-md-3">
                         <div class="card border shadow-none h-100 sync-card" id="card-paket">
                             <div class="card-body text-center p-4">
-                                <div class="avatar avatar-lg bg-label-warning mx-auto mb-3">
-                                    <span class="avatar-initial rounded-circle"><i class="mdi mdi-package-variant mdi-24px"></i></span>
+                                <div class="avatar avatar-lg mx-auto mb-3">
+                                    <span class="avatar-initial rounded-circle bg-label-warning"><i class="mdi mdi-package-variant mdi-24px"></i></span>
                                 </div>
                                 <h5 class="mb-2">3. Sinkron Paket</h5>
                                 <p class="text-muted small mb-1">Semua PPP Profile MikroTik akan disinkron.</p>
@@ -107,8 +107,8 @@
                     <div class="col-md-3">
                         <div class="card border shadow-none h-100 sync-card" id="card-pelanggan">
                             <div class="card-body text-center p-4">
-                                <div class="avatar avatar-lg bg-label-success mx-auto mb-3">
-                                    <span class="avatar-initial rounded-circle"><i class="mdi mdi-account-group mdi-24px"></i></span>
+                                <div class="avatar avatar-lg mx-auto mb-3">
+                                    <span class="avatar-initial rounded-circle bg-label-success"><i class="mdi mdi-account-group mdi-24px"></i></span>
                                 </div>
                                 <h5 class="mb-2">4. Sinkron Pelanggan</h5>
                                 <p class="text-muted small">Sinkronisasi data Secret MikroTik ke Billing dengan progress.</p>

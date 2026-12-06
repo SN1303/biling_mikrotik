@@ -207,16 +207,20 @@
     font-size: 48px;
     color: #a5a3ae;
   }
+  html.dark-style .empty-state-icon {
+    background: rgba(255, 255, 255, 0.06);
+  }
 
   /* Search Input */
-  .search-input {
+  /* Bukan .search-input: nama itu memicu pencarian navbar template (main.js) yang memuat search-vertical.json */
+  .isolir-cari {
     border-radius: 12px;
     border: 2px solid #e9ecef;
     padding: 12px 16px;
     font-size: 14px;
     transition: all 0.2s;
   }
-  .search-input:focus {
+  .isolir-cari:focus {
     border-color: #696cff;
     box-shadow: 0 0 0 3px rgba(105, 108, 255, 0.1);
   }
@@ -866,7 +870,7 @@ function hideLoading() {
           <span class="input-group-text bg-transparent border-end-0">
             <i class="mdi mdi-magnify"></i>
           </span>
-          <input type="text" class="form-control search-input border-start-0" id="searchInput" placeholder="Cari nama, WA, atau PPPoE...">
+          <input type="text" class="form-control isolir-cari border-start-0" id="searchInput" placeholder="Cari nama, WA, atau PPPoE...">
         </div>
       </div>
       <div class="col-lg-3 col-md-6">

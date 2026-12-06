@@ -119,7 +119,7 @@
                         <p class="text-muted small mb-0">Gunakan fitur ini untuk menarik nama-nama list dari Firewall MikroTik Anda.</p>
                     </div>
                 </div>
-                <div class="row align-items-end">
+                <div class="row g-2 align-items-end">
                     <div class="col-md-4">
                         <label class="form-label fw-bold text-primary">Pilih Sumber MikroTik</label>
                         <select id="idMikrotik" class="form-select border-primary select2">
