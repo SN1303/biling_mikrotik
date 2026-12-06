@@ -447,18 +447,20 @@
       $('#overdue-total').text('Rp ' + new Intl.NumberFormat('id-ID').format(overdueTotal));
       $('#potential-income').text('Rp ' + new Intl.NumberFormat('id-ID').format(summary.cicilan_masuk || 0));
 
-      // Pills badge
-      $('#pill-all').text(totalCount);
-      $('#pill-overdue').text(overdueCount);
-      $('#pill-today').text(todayCount);
+      // Jumlah per status di dropdown filter
+      setLabelStatus('', totalCount);
+      setLabelStatus('overdue', overdueCount);
+      setLabelStatus('today', todayCount);
     }
 
-    // Filter Quick Pills Event
-    $('#quick-filter-group').on('click', '.btn-filter-pill', function() {
-      $('#quick-filter-group .btn-filter-pill').removeClass('active');
-      $(this).addClass('active');
+    function setLabelStatus(nilai, jumlah) {
+      const opt = $('#filter-status option').filter(function() { return this.value === nilai; });
+      opt.text(opt.data('label') + ' (' + new Intl.NumberFormat('id-ID').format(jumlah || 0) + ')');
+    }
 
-      activeQuickFilter = $(this).data('filter');
+    // Filter status jatuh tempo
+    $('#filter-status').on('change', function() {
+      activeQuickFilter = this.value;
 
       if (window.GlobalLoading) {
         GlobalLoading.show('Menyaring status tagihan...');
@@ -1301,14 +1303,14 @@
           </h5>
           <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-0.5 rounded-pill" style="font-size: 0.75rem;">Belum Lunas</span>
         </div>
-        <p class="text-muted small mb-0 mt-0.5" style="font-size: 0.75rem;">Monitoring dan kasir penagihan tagihan pelanggan yang belum terbayar</p>
+        <p class="text-muted small mb-0 mt-0.5 d-none d-md-block" style="font-size: 0.75rem;">Monitoring dan kasir penagihan tagihan pelanggan yang belum terbayar</p>
       </div>
 
       <!-- Right: Filters & Action -->
-      <div class="d-flex flex-wrap align-items-center gap-2">
-        <div class="d-flex align-items-center gap-1 bg-light rounded-3 p-1 border">
+      <div class="d-flex flex-wrap align-items-center gap-2 header-aksi">
+        <div class="d-flex align-items-center gap-1 rounded-3 p-1 border periode-group">
           <span class="text-muted small px-1 fw-semibold" style="font-size: 0.75rem;"><i class="mdi mdi-filter-variant me-sm-1 text-primary" aria-hidden="true"></i><span class="d-none d-sm-inline">Periode:</span></span>
-          <select id="filter-bulan" class="form-select form-select-sm border-0 bg-white shadow-xs fw-semibold" style="width: 140px; font-size: 0.78rem;">
+          <select id="filter-bulan" class="form-select form-select-sm border-0 shadow-xs fw-semibold" style="width: 140px; font-size: 0.78rem;">
             <option value="">Semua Bulan</option>
             @php
               $namaBulanList = [
@@ -1322,7 +1324,7 @@
               <option value="{{ $key }}">{{ $nama }}</option>
             @endforeach
           </select>
-          <select id="filter-tahun" class="form-select form-select-sm border-0 bg-white shadow-xs fw-semibold" style="width: 115px; font-size: 0.78rem;">
+          <select id="filter-tahun" class="form-select form-select-sm border-0 shadow-xs fw-semibold" style="width: 115px; font-size: 0.78rem;">
             <option value="">Semua Thn</option>
             @if(isset($filterData['tahun']) && !empty($filterData['tahun']))
               @foreach($filterData['tahun'] as $tahun)
@@ -1337,12 +1339,12 @@
           </button>
         </div>
 
-        <a href="{{ route('tagihan.lunas') }}" class="btn btn-sm btn-outline-success d-flex align-items-center gap-1 shadow-xs py-1 px-2.5" style="font-size: 0.8rem;">
+        <a href="{{ route('tagihan.lunas') }}" class="btn btn-sm btn-outline-success d-flex align-items-center gap-1 shadow-xs py-1 px-2.5 header-btn" style="font-size: 0.8rem;">
           <i class="mdi mdi-check-decagram-outline"></i>
           <span>Riwayat Lunas</span>
         </a>
 
-        <button type="button" class="btn btn-sm btn-primary d-flex align-items-center gap-1 shadow-xs py-1 px-2.5" style="font-size: 0.8rem;" data-bs-toggle="modal" data-bs-target="#modalBayarDimuka">
+        <button type="button" class="btn btn-sm btn-primary d-flex align-items-center gap-1 shadow-xs py-1 px-2.5 header-btn" style="font-size: 0.8rem;" data-bs-toggle="modal" data-bs-target="#modalBayarDimuka">
           <i class="mdi mdi-calendar-fast"></i>
           <span>Bayar di Muka</span>
         </button>
@@ -1421,29 +1423,17 @@
 <!-- Main Table Card (Toolbar Terpadu & Rapi) -->
 <div class="card border-0 shadow-sm">
   <div class="card-header bg-white border-bottom py-2 px-3">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <!-- Left: Sleek Segmented Filter Tabs -->
-      <div class="quick-filter-scroll-wrapper">
-        <div class="filter-segmented-control shadow-xs" id="quick-filter-group">
-          <button type="button" class="btn btn-filter-pill active" data-filter="">
-            <i class="mdi mdi-view-list me-1"></i>Semua (<span id="pill-all">0</span>)
-          </button>
-          <button type="button" class="btn btn-filter-pill text-danger" data-filter="overdue">
-            <i class="mdi mdi-alert-circle-outline me-1"></i>Lewat Tempo (<span id="pill-overdue">0</span>)
-          </button>
-          <button type="button" class="btn btn-filter-pill text-warning" data-filter="today">
-            <i class="mdi mdi-clock-alert-outline me-1"></i>Hari Ini (<span id="pill-today">0</span>)
-          </button>
-          <button type="button" class="btn btn-filter-pill text-success" data-filter="upcoming">
-            <i class="mdi mdi-calendar-check-outline me-1"></i>Belum Tempo
-          </button>
-        </div>
-      </div>
+    <div class="d-flex align-items-center gap-2 toolbar-cari">
+      <!-- Filter status (label diisi jumlah dari server lewat setLabelStatus) -->
+      <select id="filter-status" class="form-select form-select-sm shadow-xs fw-semibold toolbar-select" title="Filter status jatuh tempo" aria-label="Filter status jatuh tempo">
+        <option value="" data-label="Semua">Semua</option>
+        <option value="overdue" data-label="Lewat Tempo">Lewat Tempo</option>
+        <option value="today" data-label="Hari Ini">Hari Ini</option>
+        <option value="upcoming" data-label="Belum Tempo">Belum Tempo</option>
+      </select>
 
-      <!-- Right: Integrated Search Box & Length Selector -->
-      <div class="d-flex align-items-center gap-2 ms-auto">
-        <div class="input-group input-group-sm search-input-group shadow-xs" style="width: 230px;">
-          <span class="input-group-text bg-white border-0 py-1 pe-1 text-muted">
+        <div class="input-group input-group-sm search-input-group shadow-xs">
+          <span class="input-group-text border-0 py-1 pe-1 text-muted">
             <i class="mdi mdi-magnify fs-6"></i>
           </span>
           <input type="text" id="custom-search" class="form-control form-control-sm border-0 ps-1" placeholder="Cari nama, invoice, paket..." style="font-size: 0.78rem;">
@@ -1455,7 +1445,6 @@
           <option value="50">50</option>
           <option value="100">100</option>
         </select>
-      </div>
     </div>
   </div>
 

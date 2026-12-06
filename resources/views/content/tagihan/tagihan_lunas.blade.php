@@ -530,10 +530,15 @@
       $('#total-paid').text('Rp ' + new Intl.NumberFormat('id-ID').format(summary.total_unpaid || 0));
       $('#total-diskon-lunas').text('Rp ' + new Intl.NumberFormat('id-ID').format(summary.total_diskon || 0));
 
-      // Tab count badges
-      $('#tab-count-all').text(new Intl.NumberFormat('id-ID').format(summary.total_count || 0));
-      $('#tab-count-lunas').text(new Intl.NumberFormat('id-ID').format(summary.lunas_count || 0));
-      $('#tab-count-cicilan').text(new Intl.NumberFormat('id-ID').format(summary.cicilan_count || 0));
+      // Jumlah per status di dropdown filter
+      setLabelStatus('', summary.total_count);
+      setLabelStatus('lunas', summary.lunas_count);
+      setLabelStatus('cicilan', summary.cicilan_count);
+    }
+
+    function setLabelStatus(nilai, jumlah) {
+      const opt = $('#filter-status option').filter(function() { return this.value === nilai; });
+      opt.text(opt.data('label') + ' (' + new Intl.NumberFormat('id-ID').format(jumlah || 0) + ')');
     }
 
     // Update Summary Tagihan Belum Bayar
@@ -546,11 +551,8 @@
     }
 
     // Tab Filter Lunas Penuh vs Cicilan Berjalan
-    $('#filter-lunas-group').on('click', '.btn-filter-pill', function() {
-      $('#filter-lunas-group .btn-filter-pill').removeClass('active');
-      $(this).addClass('active');
-
-      activeFilterLunas = $(this).data('filter') || '';
+    $('#filter-status').on('change', function() {
+      activeFilterLunas = this.value;
 
       if (window.GlobalLoading) {
         GlobalLoading.show('Menyaring status transaksi...');
@@ -988,14 +990,14 @@
           </h5>
           <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-0.5 rounded-pill" style="font-size: 0.75rem;">Terbayar</span>
         </div>
-        <p class="text-muted small mb-0 mt-0.5" style="font-size: 0.75rem;">Daftar arsip transaksi dan riwayat pembayaran tagihan pelanggan yang telah lunas</p>
+        <p class="text-muted small mb-0 mt-0.5 d-none d-md-block" style="font-size: 0.75rem;">Daftar arsip transaksi dan riwayat pembayaran tagihan pelanggan yang telah lunas</p>
       </div>
 
       <!-- Right: Filters & Action -->
-      <div class="d-flex flex-wrap align-items-center gap-2">
-        <div class="d-flex align-items-center gap-1 bg-light rounded-3 p-1 border">
+      <div class="d-flex flex-wrap align-items-center gap-2 header-aksi">
+        <div class="d-flex align-items-center gap-1 rounded-3 p-1 border periode-group">
           <span class="text-muted small px-1 fw-semibold" style="font-size: 0.75rem;"><i class="mdi mdi-filter-variant me-sm-1 text-primary" aria-hidden="true"></i><span class="d-none d-sm-inline">Periode:</span></span>
-          <select id="filter-bulan" class="form-select form-select-sm border-0 bg-white shadow-xs fw-semibold" style="width: 140px; font-size: 0.78rem;">
+          <select id="filter-bulan" class="form-select form-select-sm border-0 shadow-xs fw-semibold" style="width: 140px; font-size: 0.78rem;">
             <option value="" selected>Semua Bulan</option>
             @php
               $namaBulanList = [
@@ -1008,7 +1010,7 @@
               <option value="{{ $key }}">{{ $nama }}</option>
             @endforeach
           </select>
-          <select id="filter-tahun" class="form-select form-select-sm border-0 bg-white shadow-xs fw-semibold" style="width: 115px; font-size: 0.78rem;">
+          <select id="filter-tahun" class="form-select form-select-sm border-0 shadow-xs fw-semibold" style="width: 115px; font-size: 0.78rem;">
             <option value="" selected>Semua Thn</option>
             @if(isset($filterData['tahun']) && !empty($filterData['tahun']))
               @foreach($filterData['tahun'] as $tahun)
@@ -1023,7 +1025,7 @@
           </button>
         </div>
 
-        <a href="{{ route('tagihan.index') }}" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1 shadow-xs py-1 px-2.5" style="font-size: 0.8rem;">
+        <a href="{{ route('tagihan.index') }}" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1 shadow-xs py-1 px-2.5 header-btn" style="font-size: 0.8rem;">
           <i class="mdi mdi-receipt-text-outline"></i>
           <span>Tagihan Aktif</span>
         </a>
@@ -1102,26 +1104,16 @@
 <!-- Main Table Card (Toolbar Terpadu & Rapi) -->
 <div class="card border-0 shadow-sm">
   <div class="card-header bg-white border-bottom py-2 px-3">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-      <!-- Left: Sleek Segmented Filter Tabs -->
-      <div class="quick-filter-scroll-wrapper">
-        <div class="filter-segmented-control shadow-xs" id="filter-lunas-group">
-          <button type="button" class="btn btn-filter-pill active" data-filter="">
-            <i class="mdi mdi-view-list me-1"></i>Semua (<span id="tab-count-all">0</span>)
-          </button>
-          <button type="button" class="btn btn-filter-pill text-success" data-filter="lunas">
-            <i class="mdi mdi-check-decagram me-1"></i>Lunas Penuh (<span id="tab-count-lunas">0</span>)
-          </button>
-          <button type="button" class="btn btn-filter-pill text-warning" data-filter="cicilan">
-            <i class="mdi mdi-clock-outline me-1"></i>Cicilan Berjalan (<span id="tab-count-cicilan">0</span>)
-          </button>
-        </div>
-      </div>
+    <div class="d-flex align-items-center gap-2 toolbar-cari">
+      <!-- Filter status (label diisi jumlah dari server lewat setLabelStatus) -->
+      <select id="filter-status" class="form-select form-select-sm shadow-xs fw-semibold toolbar-select" title="Filter status pembayaran" aria-label="Filter status pembayaran">
+        <option value="" data-label="Semua">Semua</option>
+        <option value="lunas" data-label="Lunas Penuh">Lunas Penuh</option>
+        <option value="cicilan" data-label="Cicilan">Cicilan</option>
+      </select>
 
-      <!-- Right: Integrated Search Box & Length Selector -->
-      <div class="d-flex align-items-center gap-2 ms-auto">
-        <div class="input-group input-group-sm search-input-group shadow-xs" style="width: 230px;">
-          <span class="input-group-text bg-white border-0 py-1 pe-1 text-muted">
+        <div class="input-group input-group-sm search-input-group shadow-xs">
+          <span class="input-group-text border-0 py-1 pe-1 text-muted">
             <i class="mdi mdi-magnify fs-6"></i>
           </span>
           <input type="text" id="custom-search" class="form-control form-control-sm border-0 ps-1" placeholder="Cari pelanggan, invoice..." style="font-size: 0.78rem;">
@@ -1133,7 +1125,6 @@
           <option value="50">50</option>
           <option value="100">100</option>
         </select>
-      </div>
     </div>
   </div>
 

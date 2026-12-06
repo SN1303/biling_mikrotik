@@ -39,50 +39,28 @@
     font-size: 0.68rem !important;
   }
 
-  /* Segmented Filter Pills (Linear / iOS Style - Sleek & Compact) */
-  .filter-segmented-control {
-    background: #f1f5f9;
-    padding: 3px;
-    border-radius: 8px;
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
+  /* Toolbar tabel: status, pencarian, jumlah per halaman dalam satu baris, tinggi seragam */
+  .toolbar-cari {
+    width: 100%;
   }
-  .btn-filter-pill {
-    padding: 0.28rem 0.65rem !important;
-    font-size: 0.78rem !important;
-    font-weight: 600 !important;
-    border: none !important;
-    border-radius: 6px !important;
-    background: transparent;
-    color: #64748b;
-    transition: all 0.15s ease;
-    white-space: nowrap;
-    line-height: 1.3 !important;
-  }
-  .btn-filter-pill:hover {
-    background: rgba(255, 255, 255, 0.6);
-    color: #0f172a;
-  }
-  .btn-filter-pill.active {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1) !important;
-  }
-  .btn-filter-pill.active.text-danger {
-    color: #ef4444 !important;
-  }
-  .btn-filter-pill.active.text-warning {
-    color: #d97706 !important;
-  }
-  .btn-filter-pill.active.text-success {
-    color: #10b981 !important;
-  }
-
-  /* Custom Search Box & Length */
+  .toolbar-cari .form-select,
   .search-input-group {
-    border: 1px solid #e2e8f0;
+    height: 34px;
     border-radius: 8px;
+    font-size: 0.78rem;
+  }
+  .toolbar-select {
+    width: auto;
+    max-width: 190px;
+    flex-shrink: 0;
+  }
+  .search-input-group {
+    flex: 1;
+    min-width: 0;
+    max-width: 360px;
+    margin-left: auto;
+    flex-wrap: nowrap;
+    border: 1px solid #e2e8f0;
     overflow: hidden;
     background: #ffffff;
     transition: border-color 0.2s, box-shadow 0.2s;
@@ -94,6 +72,53 @@
   .search-input-group .input-group-text,
   .search-input-group .form-control {
     border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    height: 100%;
+  }
+  html.dark-style .search-input-group {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  /* Header: periode + tombol aksi, tinggi seragam 38px */
+  .periode-group .form-select {
+    height: 30px;
+  }
+  .header-btn {
+    height: 38px;
+    white-space: nowrap;
+  }
+  .header-aksi .periode-group {
+    height: 38px;
+  }
+
+  @media (max-width: 767.98px) {
+    /* Pencarian melebar penuh, status & jumlah dipadatkan */
+    .search-input-group {
+      max-width: none;
+      margin-left: 0;
+    }
+    .toolbar-select {
+      max-width: 128px;
+    }
+
+    /* Header: periode satu baris penuh, tombol aksi berbagi baris berikutnya sama lebar */
+    .header-aksi {
+      width: 100%;
+    }
+    .header-aksi .periode-group {
+      flex: 1 1 100%;
+    }
+    .header-aksi .periode-group .form-select {
+      flex: 1;
+      width: auto !important;
+      min-width: 0;
+    }
+    .header-aksi .header-btn {
+      flex: 1 1 0;
+      justify-content: center;
+    }
   }
 
   /* Table styling */
@@ -129,17 +154,6 @@
   .card-datatable .dataTables_wrapper .dataTables_info,
   .card-datatable .dataTables_wrapper .dataTables_paginate {
     padding: 0.5rem 1rem !important;
-  }
-
-  /* Quick filter scrollable di mobile */
-  .quick-filter-scroll-wrapper {
-    overflow-x: auto;
-    white-space: nowrap;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .quick-filter-scroll-wrapper::-webkit-scrollbar {
-    display: none;
   }
 
   /* Responsif Smartphone Khusus HP (< 768px) */
@@ -197,11 +211,6 @@
       background: #f8fafc !important;
     }
 
-    /* Search Input Full Width di HP */
-    .search-input-group {
-      width: 100% !important;
-      margin-top: 4px;
-    }
     .dataTables_info,
     .dataTables_paginate {
       text-align: center !important;
