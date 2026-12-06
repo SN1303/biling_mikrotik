@@ -57,34 +57,6 @@
     font-size: 0.875rem;
   }
 
-  .period-selector {
-    display: flex;
-    gap: 1rem;
-    align-items: flex-end;
-  }
-  .period-selector .form-group {
-    flex: 1;
-  }
-  .period-selector .form-select {
-    border-radius: 10px;
-    padding: 0.625rem 1rem;
-    font-size: 0.95rem;
-    border: 2px solid #e7e7ff;
-    transition: all 0.2s ease;
-  }
-  .period-selector .form-select:focus {
-    border-color: #696cff;
-    box-shadow: 0 0 0 0.2rem rgba(105,108,255,0.15);
-  }
-  .period-selector .form-label {
-    font-weight: 600;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: #566a7f;
-    margin-bottom: 0.5rem;
-  }
-
   #btn-generate {
     border-radius: 12px;
     padding: 0.875rem 2rem;
@@ -169,13 +141,6 @@
   }
 
   @media (max-width: 767.98px) {
-    .period-selector {
-      flex-direction: column;
-      gap: 0;
-    }
-    .period-selector .form-group {
-      margin-bottom: 1rem;
-    }
     .stat-card .stat-value {
       font-size: 1.5rem;
     }
@@ -462,28 +427,20 @@
           <p>Buat tagihan bulan berjalan untuk semua pelanggan aktif</p>
         </div>
         <div class="card-body p-4">
-          <div class="period-selector mb-4">
-            <div class="form-group">
-              <label for="filter-tahun" class="form-label">
-                <i class="mdi mdi-calendar me-1"></i>Tahun
-              </label>
-              {{-- Dikunci ke bulan berjalan: server selalu membuat tagihan untuk bulan saat ini --}}
-              @php $sekarang = now(); @endphp
-              <select id="filter-tahun" class="form-select" disabled>
-                <option value="{{ $sekarang->year }}" selected>{{ $sekarang->year }}</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="filter-bulan" class="form-label">
-                <i class="mdi mdi-calendar-month me-1"></i>Bulan
-              </label>
-              @php $namaBulanPenuh = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']; @endphp
-              <select id="filter-bulan" class="form-select" disabled>
-                <option value="{{ $sekarang->month }}" selected>{{ $namaBulanPenuh[$sekarang->month] }}</option>
-              </select>
+          {{-- Dikunci ke bulan berjalan: server selalu membuat tagihan untuk bulan saat ini --}}
+          @php $sekarang = now(); @endphp
+          <input type="hidden" id="filter-tahun" value="{{ $sekarang->year }}">
+          <input type="hidden" id="filter-bulan" value="{{ $sekarang->month }}">
+          <div class="d-flex align-items-center gap-3 border rounded-3 p-3 mb-2">
+            <span class="avatar-initial rounded-3 bg-label-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width:44px;height:44px;">
+              <i class="mdi mdi-calendar-month fs-4"></i>
+            </span>
+            <div>
+              <div class="small text-muted">Periode tagihan</div>
+              <div class="fs-5 fw-semibold">{{ $sekarang->locale('id')->isoFormat('MMMM Y') }}</div>
             </div>
           </div>
-          <div class="form-text mb-3"><i class="mdi mdi-information-outline me-1"></i>Tagihan selalu dibuat untuk bulan berjalan.</div>
+          <div class="form-text mb-4"><i class="mdi mdi-information-outline me-1"></i>Tagihan selalu dibuat untuk bulan berjalan.</div>
 
           <div class="d-grid">
             <button id="btn-generate" class="btn btn-primary btn-lg">
