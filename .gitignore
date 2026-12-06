@@ -8,6 +8,12 @@
 .env.production
 auth.json
 /storage/*.key
+*.pem
+
+# Dump database berisi data pelanggan: jangan pernah di-commit
+# (database/schema/mysql-schema.sql tetap di-commit, isinya hanya struktur)
+/database/*.sql
+*.sql.gz
 
 # Build output (dibuat ulang oleh `npm run dev` / `npm run prod`)
 /public/assets/css
