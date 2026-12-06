@@ -27,6 +27,10 @@ Route::prefix('tagihan')->as('tagihan.')->controller(TagihanController::class)->
   // Kasir: semua role penagihan (1, 2, 3, 6, 7)
   Route::post('/bayar/{id}', 'bayar')->name('bayar');
   Route::post('/ganti-paket/{id}', 'gantiPaket')->name('ganti-paket');
+  Route::get('/bayar-dimuka/cari-pelanggan', 'cariPelangganDimuka')->name('bayar-dimuka.cari');
+  // id pelanggan (terenkripsi) dikirim di query/body: hasil encrypt() bisa berisi "/" yang merusak path
+  Route::get('/bayar-dimuka/pratinjau', 'pratinjauBayarDimuka')->name('bayar-dimuka.pratinjau');
+  Route::post('/bayar-dimuka', 'bayarDimuka')->name('bayar-dimuka');
 
   Route::get('/{id}', 'show')->name('show');
 });

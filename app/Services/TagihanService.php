@@ -718,6 +718,85 @@ class TagihanService
     }
   }
 
+  public const MAKS_BULAN_DIMUKA = 12;
+
+  /** Pratinjau bayar di muka: periode & nominal yang akan dibuat lunas (tanpa menyimpan) */
+  public function pratinjauBayarDimuka(int $idUser, int $jumlah): array
+  {
+    $rencana = $this->repository->rencanaBayarDimuka($idUser, $jumlah);
+    if (isset($rencana['error'])) {
+      return $this->errorResponse($rencana['error']);
+    }
+
+    return $this->successResponse($this->ringkasDimuka($rencana), 'Pratinjau bayar di muka');
+  }
+
+  public function bayarDimuka(int $idUser, $request): array
+  {
+    $validator = Validator::make($request->only(['jumlah_bulan', 'total', 'metode_bayar', 'keterangan']), [
+      'jumlah_bulan' => 'required|integer|min:1|max:' . self::MAKS_BULAN_DIMUKA,
+      'total' => 'required|numeric|min:1',
+      'metode_bayar' => ['required', 'string', Rule::in(self::METODE_BAYAR_KASIR)],
+      'keterangan' => 'nullable|string|max:255',
+    ], [
+      'jumlah_bulan.max' => 'Maksimal bayar di muka ' . self::MAKS_BULAN_DIMUKA . ' bulan',
+      'metode_bayar.in' => 'Metode bayar tidak valid',
+    ]);
+    if ($validator->fails()) {
+      return $this->errorResponse($validator->errors()->first(), $validator->errors()->toArray());
+    }
+
+    // Idempotency seperti kasir biasa: klik ganda / retry jaringan tidak membuat tagihan dua kali
+    $token = (string) $request->input('request_token', '');
+    $tokenKey = $token !== '' ? 'pay_token_' . sha1($token) : null;
+    if ($tokenKey && !Cache::add($tokenKey, true, now()->addMinutes(30))) {
+      return $this->errorResponse('Pembayaran ini sudah diproses sebelumnya (permintaan ganda dicegah). Silakan muat ulang data.');
+    }
+
+    try {
+      $hasil = $this->repository->bayarDimuka($idUser, (int) $request->jumlah_bulan, $request->metode_bayar, $request->keterangan, (float) $request->total);
+    } catch (\Exception $e) {
+      Log::error('Bayar di muka gagal: ' . $e->getMessage());
+      $hasil = ['error' => ($e instanceof QueryException && ($e->errorInfo[1] ?? null) === 1062)
+        ? 'Tagihan untuk periode itu baru saja dibuat. Muat ulang lalu coba lagi.'
+        : 'Gagal memproses bayar di muka. Silakan coba lagi atau hubungi admin.'];
+    }
+
+    if (isset($hasil['error'])) {
+      if ($tokenKey) Cache::forget($tokenKey);
+      return $this->errorResponse($hasil['error']);
+    }
+
+    $ringkas = $this->ringkasDimuka($hasil);
+    Cache::forget('tagihan_filter_data');
+    Logger::payment(
+      'Bayar Di Muka Berhasil',
+      "{$ringkas['nama']} - {$ringkas['jumlah_bulan']} bulan ({$ringkas['periode_teks']}), Metode: {$request->metode_bayar}, Total: Rp " . number_format($ringkas['total'])
+    );
+
+    return $this->successResponse($ringkas, 'Bayar di muka berhasil: ' . $ringkas['jumlah_bulan'] . ' bulan lunas');
+  }
+
+  private function ringkasDimuka(array $rencana): array
+  {
+    $periode = collect($rencana['periode']);
+    $label = fn ($p) => Carbon::create($p['tahun'], $p['bulan'], 1)->locale('id')->isoFormat('MMM Y');
+
+    return [
+      'nama' => $rencana['user']->name,
+      'jumlah_bulan' => $periode->count(),
+      'periode_teks' => $periode->count() > 1
+        ? $label($periode->first()) . ' – ' . $label($periode->last())
+        : $label($periode->first()),
+      'total' => (float) $periode->sum('total'),
+      'items' => $periode->map(fn ($p) => [
+        'periode' => $label($p),
+        'paket' => $p['namaPaket'],
+        'total' => (float) $p['total'],
+      ])->values(),
+    ];
+  }
+
   /**
    * Query untuk datatables
    * Memproses request dari datatables dan mengembalikan data dalam format yang sesuai.

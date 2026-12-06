@@ -1341,6 +1341,11 @@
           <i class="mdi mdi-check-decagram-outline"></i>
           <span>Riwayat Lunas</span>
         </a>
+
+        <button type="button" class="btn btn-sm btn-primary d-flex align-items-center gap-1 shadow-xs py-1 px-2.5" style="font-size: 0.8rem;" data-bs-toggle="modal" data-bs-target="#modalBayarDimuka">
+          <i class="mdi mdi-calendar-fast"></i>
+          <span>Bayar di Muka</span>
+        </button>
       </div>
     </div>
   </div>
@@ -1797,5 +1802,7 @@
     </div>
   </div>
 </div>
+
+@include('content.tagihan._bayar_dimuka')
 
 @endsection

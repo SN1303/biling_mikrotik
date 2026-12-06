@@ -157,6 +157,160 @@ class TagihanRepository
     ];
   }
 
+  /**
+   * Rincian tagihan pelanggan untuk satu periode (dipakai generate & bayar di muka, supaya hitungannya sama).
+   * Butuh relasi user_mikrotik.paket.kategori dan user_detail. Mengembalikan ['error' => ...] bila tidak bisa ditagih.
+   */
+  public function rincianTagihan(User $user, Carbon $periode): array
+  {
+    // Diskon khusus periode ini — harus cocok bulan DAN tahun, dan belum dihapus
+    $diskonPeriode = Lamtim_diskon::where('idUser', $user->id)
+      ->where('bulan', $periode->month)
+      ->where('tahun', $periode->year)
+      ->whereNull('deleted_at')
+      ->first();
+    // Diskon periode menggantikan diskon tetap pelanggan
+    $nilaiDiskon = $diskonPeriode
+      ? (float) $diskonPeriode->nominal
+      : (float) ($user->user_mikrotik->diskon ?? 0);
+
+    $paketUser = $user->user_mikrotik->paket ?? null;
+    $hargaPaket = (float) ($paketUser->price ?? 0);
+
+    // Pengaman: paket berbayar yang harganya 0 (mis. ter-reset oleh sinkron MikroTik
+    // atau belum diatur) jangan sampai jadi tagihan "gratis/lunas" otomatis.
+    $isKategoriGratis = $paketUser && (
+      stripos((string) optional($paketUser->kategori)->nama, 'gratis') !== false
+      || stripos((string) $paketUser->nama, 'gratis') !== false
+    );
+    if ($hargaPaket <= 0 && !$isKategoriGratis) {
+      return ['error' => 'Dilewati: harga paket "' . ($paketUser->nama ?? '-') . '" masih Rp 0. Atur harganya di menu Paket Internet.'];
+    }
+
+    // PPN hanya dikenakan jika statusPpn pada profil pelanggan bernilai 1 (Aktif)
+    $isPpnActive = (int) optional($user->user_detail)->statusPpn === 1;
+    [$ppn, $total] = self::hitungTotal($hargaPaket, $nilaiDiskon, $isPpnActive ? config('billing.ppn', 11) : 0);
+
+    return [
+      'harga' => $hargaPaket,
+      'diskon' => $nilaiDiskon,
+      'ppn' => $ppn,
+      'total' => $total,
+      'idPaket' => $user->user_mikrotik->idPaket ?? null,
+      'namaPaket' => $paketUser->nama ?? 'Paket Internet',
+    ];
+  }
+
+  /**
+   * Rencana bayar di muka: periode berikutnya setelah tagihan terakhir pelanggan
+   * (paling awal bulan berjalan / bulan mulai ditagih), sebanyak $jumlah bulan.
+   * Mengembalikan ['error' => ...] atau ['user' => User, 'periode' => [[bulan, tahun, rincian...], ...]].
+   */
+  public function rencanaBayarDimuka(int $idUser, int $jumlah, bool $kunci = false): array
+  {
+    $query = User::with(['user_mikrotik.paket.kategori', 'user_detail'])->where('id', $idUser);
+    $user = $kunci ? $query->lockForUpdate()->first() : $query->first();
+
+    if (!$user || (int) $user->idRole !== 5 || (int) $user->isActive !== 1) {
+      return ['error' => 'Pelanggan tidak ditemukan atau tidak aktif'];
+    }
+    if ((int) optional($user->user_detail)->statusTagihan !== 1) {
+      return ['error' => 'Pelanggan ini tidak ditagih (status tagihan nonaktif)'];
+    }
+    if (!$user->user_mikrotik) {
+      return ['error' => 'Pelanggan belum punya paket internet'];
+    }
+    // Sama dengan generate: pelanggan yang sedang diisolir tidak ditagih
+    if ((int) $user->user_mikrotik->statusIsolir === 1) {
+      return ['error' => 'Pelanggan sedang diisolir. Aktifkan dulu sebelum bayar di muka.'];
+    }
+    if ($this->model::where('idUser', $idUser)->where('statusBayar', 0)->exists()) {
+      return ['error' => 'Pelanggan masih punya tagihan belum lunas. Lunasi tunggakan dulu sebelum bayar di muka.'];
+    }
+
+    $awal = Carbon::now()->startOfMonth();
+    $terakhir = $this->model::where('idUser', $idUser)->orderByDesc('tahun')->orderByDesc('bulan')->first(['bulan', 'tahun']);
+    if ($terakhir) {
+      $setelahTerakhir = Carbon::create($terakhir->tahun, $terakhir->bulan, 1)->addMonth();
+      if ($setelahTerakhir->gt($awal)) $awal = $setelahTerakhir;
+    }
+    $mulaiTagih = optional($user->user_detail)->mulaiTagih;
+    if ($mulaiTagih && Carbon::parse($mulaiTagih)->startOfMonth()->gt($awal)) {
+      $awal = Carbon::parse($mulaiTagih)->startOfMonth();
+    }
+
+    $periode = [];
+    for ($i = 0; $i < $jumlah; $i++) {
+      $p = $awal->copy()->addMonths($i);
+      $rincian = $this->rincianTagihan($user, $p);
+      if (isset($rincian['error'])) return $rincian;
+      if ($rincian['total'] <= 0) {
+        return ['error' => 'Paket pelanggan ini gratis, tidak perlu bayar di muka'];
+      }
+      $periode[] = ['bulan' => $p->month, 'tahun' => $p->year, 'tglJatuhTempo' => self::jatuhTempo(optional($user->user_detail)->tglJatuhTempo, $p)] + $rincian;
+    }
+
+    return ['user' => $user, 'periode' => $periode];
+  }
+
+  /**
+   * Bayar di muka: buat tagihan periode berikutnya langsung LUNAS + transaksinya.
+   * Generate bulanan otomatis melewati periode ini karena tagihannya sudah ada.
+   */
+  public function bayarDimuka(int $idUser, int $jumlah, string $metode, ?string $keterangan, float $totalDisetujui): array
+  {
+    return DB::transaction(function () use ($idUser, $jumlah, $metode, $keterangan, $totalDisetujui) {
+      $rencana = $this->rencanaBayarDimuka($idUser, $jumlah, true);
+      if (isset($rencana['error'])) return $rencana;
+
+      // Total harus sama dengan yang sudah dikonfirmasi kasir (harga/periode bisa berubah sejak pratinjau)
+      if (abs(collect($rencana['periode'])->sum('total') - $totalDisetujui) > 0.5) {
+        return ['error' => 'Nominal berubah sejak pratinjau (harga paket atau tagihan baru saja diperbarui). Periksa ulang lalu proses lagi.'];
+      }
+
+      $now = Carbon::now();
+      foreach ($rencana['periode'] as $p) {
+        $tagihan = $this->model::create([
+          'idUser' => $idUser,
+          'idPaket' => $p['idPaket'],
+          'noTagihan' => strtoupper($idUser . '-' . $p['bulan'] . $p['tahun'] . '-' . uniqid()),
+          'bulan' => $p['bulan'],
+          'tahun' => $p['tahun'],
+          'tglJatuhTempo' => $p['tglJatuhTempo'],
+          'create_by' => Auth::id(),
+          'statusBayar' => 1,
+          'terbayar' => $p['total'],
+          'tglBayar' => $now,
+          'prosesBy' => Auth::id(),
+          'prosesNama' => Auth::user()->name,
+          'metode' => $metode,
+          'aksi' => 'Bayar Dimuka',
+          'harga' => $p['harga'],
+          'ppn' => $p['ppn'],
+          'diskon' => $p['diskon'],
+          'total' => $p['total'],
+        ]);
+
+        Lamtim_transaksi::create([
+          'idUser' => $idUser,
+          'idTagihan' => $tagihan->getRawOriginal('id'),
+          'metodeBayar' => $metode,
+          'namaPaket' => $p['namaPaket'],
+          'tglBayar' => $now,
+          'prosesBy' => Auth::id(),
+          'prosesNama' => Auth::user()->name,
+          'harga' => $p['harga'],
+          'ppn' => $p['ppn'],
+          'diskon' => $p['diskon'],
+          'total' => $p['total'],
+          'keterangan' => $keterangan ?: "Bayar di muka periode {$p['bulan']}/{$p['tahun']}",
+        ]);
+      }
+
+      return $rencana;
+    });
+  }
+
   public function generateTagihanBulananRepo()
   {
     $result = [
@@ -191,46 +345,12 @@ class TagihanRepository
           continue;
         }
 
-        // Diskon khusus bulan ini — harus cocok bulan DAN tahun, dan belum dihapus
-        $getDiskonBulanIni = Lamtim_diskon::where('idUser', $user->id)
-          ->where('bulan', $now->month)
-          ->where('tahun', $now->year)
-          ->whereNull('deleted_at')
-          ->first();
-
-        // Tentukan nilai diskon yang akan digunakan
-        $nilaiDiskon = 0;
-        if ($getDiskonBulanIni) {
-          // Jika ada diskon bulan ini, gunakan nominal dari tabel diskon
-          $nilaiDiskon = $getDiskonBulanIni->nominal;
-        } else if (isset($user->user_mikrotik->diskon)) {
-          // Jika tidak ada diskon bulan ini tapi ada diskon di user_mikrotik
-          $nilaiDiskon = $user->user_mikrotik->diskon;
-        } else {
-          $nilaiDiskon = 0;
-        }
-
-        $hargaPaket = (float) ($user->user_mikrotik->paket->price ?? 0);
-
-        // Pengaman: paket berbayar yang harganya 0 (mis. ter-reset oleh sinkron MikroTik
-        // atau belum diatur) jangan sampai jadi tagihan "gratis/lunas" otomatis.
-        $paketUser = $user->user_mikrotik->paket ?? null;
-        $isKategoriGratis = $paketUser && (
-          stripos((string) optional($paketUser->kategori)->nama, 'gratis') !== false
-          || stripos((string) $paketUser->nama, 'gratis') !== false
-        );
-        if ($hargaPaket <= 0 && !$isKategoriGratis) {
-          $result['errors'][] = [
-            'user_id' => $user->id,
-            'message' => 'Dilewati: harga paket "' . ($paketUser->nama ?? '-') . '" masih Rp 0. Atur harganya di menu Paket Internet.',
-          ];
+        $rincian = $this->rincianTagihan($user, $now);
+        if (isset($rincian['error'])) {
+          $result['errors'][] = ['user_id' => $user->id, 'message' => $rincian['error']];
           continue;
         }
-
-        // Opsi B: PPN Fleksibel per Pelanggan
-        // PPN hanya dikenakan jika statusPpn pada profil pelanggan bernilai 1 (Aktif)
-        $isPpnActive = (int) optional($user->user_detail)->statusPpn === 1;
-        [$ppn, $finalTotal] = self::hitungTotal($hargaPaket, (float) $nilaiDiskon, $isPpnActive ? config('billing.ppn', 11) : 0);
+        ['harga' => $hargaPaket, 'diskon' => $nilaiDiskon, 'ppn' => $ppn, 'total' => $finalTotal] = $rincian;
 
         // Opsi B User Gratisan: Jika total <= 0, otomatis langsung berstatus LUNAS (Gratis)
         $isGratis = ($finalTotal <= 0);

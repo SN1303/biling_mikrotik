@@ -217,6 +217,66 @@ class TagihanController extends Controller
 
     return $this->service->gantiPaket($id, (int) $request->idPaket);
   }
+  /** Cari pelanggan aktif yang ditagih, untuk modal bayar di muka (maks 15 hasil) */
+  public function cariPelangganDimuka(Request $request)
+  {
+    $q = trim((string) $request->query('q', ''));
+    if (mb_strlen($q) < 2) {
+      return response()->json(['success' => true, 'data' => []]);
+    }
+    $like = '%' . addcslashes($q, '%_\\') . '%';
+
+    $pelanggan = \App\Models\User::where('idRole', 5)
+      ->where('isActive', 1)
+      ->whereHas('user_detail', fn ($d) => $d->where('statusTagihan', 1))
+      ->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('julukan', 'like', $like)->orWhere('wa', 'like', $like))
+      ->with('user_mikrotik.paket:id,nama')
+      ->withCount(['tagihans as tunggakan' => fn ($t) => $t->where('statusBayar', 0)])
+      ->orderBy('name')
+      ->limit(15)
+      ->get(['id', 'name', 'julukan']);
+
+    return response()->json(['success' => true, 'data' => $pelanggan->map(fn ($u) => [
+      'id' => encrypt($u->id),
+      'nama' => $u->name,
+      'julukan' => $u->julukan,
+      'paket' => optional(optional($u->user_mikrotik)->paket)->nama,
+      'tunggakan' => (int) $u->tunggakan,
+    ])]);
+  }
+
+  /** Pratinjau bayar di muka: periode & total yang akan dibuat lunas */
+  public function pratinjauBayarDimuka(Request $request)
+  {
+    $id = $this->decryptIdUser((string) $request->query('id', ''));
+    if ($id === null) {
+      return response()->json(['success' => false, 'message' => 'ID pelanggan tidak valid'], 404);
+    }
+    $jumlah = min(max((int) $request->query('jumlah', 1), 1), TagihanService::MAKS_BULAN_DIMUKA);
+
+    return $this->service->pratinjauBayarDimuka($id, $jumlah);
+  }
+
+  /** Bayar di muka: buat tagihan bulan-bulan berikutnya langsung lunas */
+  public function bayarDimuka(Request $request)
+  {
+    $id = $this->decryptIdUser((string) $request->input('id', ''));
+    if ($id === null) {
+      return response()->json(['success' => false, 'message' => 'ID pelanggan tidak valid'], 404);
+    }
+
+    return $this->service->bayarDimuka($id, $request);
+  }
+
+  private function decryptIdUser(string $idUser): ?int
+  {
+    try {
+      return (int) decrypt($idUser);
+    } catch (\Exception $e) {
+      return null;
+    }
+  }
+
   /**
    * Batal pembayaran tagihan
    */
