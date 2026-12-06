@@ -222,7 +222,7 @@
                     <div class="fw-bold text-dark fs-6 text-truncate mb-0">
                       ${data || 'Tanpa Nama'}
                     </div>
-                    <small class="text-muted d-block" style="font-size: 0.75rem;">
+                    <small class="text-muted d-block text-truncate" style="font-size: 0.75rem;">
                       <i class="mdi mdi-receipt-text-outline me-1"></i>${noTagihanSafe || '-'}
                     </small>
                   </div>
@@ -1116,7 +1116,7 @@
           <span class="input-group-text border-0 py-1 pe-1 text-muted">
             <i class="mdi mdi-magnify fs-6"></i>
           </span>
-          <input type="text" id="custom-search" class="form-control form-control-sm border-0 ps-1" placeholder="Cari pelanggan, invoice..." style="font-size: 0.78rem;">
+          <input type="text" id="custom-search" class="form-control form-control-sm border-0 ps-1" placeholder="Cari nama, invoice..." style="font-size: 0.78rem;">
         </div>
 
         <select id="custom-length" class="form-select form-select-sm text-secondary border shadow-xs fw-semibold" style="width: 72px; font-size: 0.78rem;" title="Jumlah data per halaman">

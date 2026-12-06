@@ -765,22 +765,28 @@ html.dark-style .badge.bg-white {
   color: var(--mryes-text-secondary) !important;
 }
 
+/* Warna "subtle" (badge/kotak lembut) versi gelap: latar transparan berwarna, teks terang.
+   Tanpa ini latarnya tetap pastel terang dan teks *-emphasis jadi putih (tidak terbaca). */
+html.dark-style .bg-primary-subtle { background-color: rgba(59, 130, 246, 0.16) !important; }
+html.dark-style .bg-success-subtle { background-color: rgba(16, 185, 129, 0.16) !important; }
+html.dark-style .bg-danger-subtle { background-color: rgba(239, 68, 68, 0.16) !important; }
+html.dark-style .bg-warning-subtle { background-color: rgba(245, 158, 11, 0.16) !important; }
+html.dark-style .bg-info-subtle { background-color: rgba(14, 165, 233, 0.16) !important; }
+html.dark-style .bg-secondary-subtle { background-color: rgba(148, 163, 184, 0.16) !important; }
+html.dark-style .border-primary-subtle { border-color: rgba(59, 130, 246, 0.35) !important; }
+html.dark-style .border-success-subtle { border-color: rgba(16, 185, 129, 0.35) !important; }
+html.dark-style .border-danger-subtle { border-color: rgba(239, 68, 68, 0.35) !important; }
+html.dark-style .border-warning-subtle { border-color: rgba(245, 158, 11, 0.35) !important; }
+html.dark-style .border-info-subtle { border-color: rgba(14, 165, 233, 0.35) !important; }
+html.dark-style .border-secondary-subtle { border-color: rgba(148, 163, 184, 0.35) !important; }
+html.dark-style .text-primary-emphasis { color: #93c5fd !important; }
+html.dark-style .text-success-emphasis { color: #6ee7b7 !important; }
+html.dark-style .text-danger-emphasis { color: #fca5a5 !important; }
+html.dark-style .text-warning-emphasis { color: #fcd34d !important; }
+html.dark-style .text-info-emphasis { color: #7dd3fc !important; }
+html.dark-style .text-secondary-emphasis { color: #cbd5e1 !important; }
+
 /* Halaman Tagihan Aktif & Riwayat Lunas */
-html.dark-style .filter-segmented-control {
-  background: rgba(255, 255, 255, 0.06) !important;
-}
-html.dark-style .btn-filter-pill {
-  color: var(--mryes-text-secondary) !important;
-}
-html.dark-style .btn-filter-pill:hover {
-  background: rgba(255, 255, 255, 0.06) !important;
-  color: var(--mryes-text-primary) !important;
-}
-html.dark-style .btn-filter-pill.active {
-  background: var(--mryes-surface) !important;
-  color: var(--mryes-text-primary) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
-}
 html.dark-style .search-input-group {
   background: var(--mryes-surface) !important;
   border-color: var(--mryes-border) !important;

@@ -188,6 +188,9 @@
     }
     #table {
       border: none !important;
+      /* Lebar kartu mengikuti layar, bukan isi terpanjang (nomor WA/paket tidak boleh melebarkan kartu) */
+      table-layout: fixed;
+      width: 100% !important;
     }
     #table tbody tr {
       display: block !important;

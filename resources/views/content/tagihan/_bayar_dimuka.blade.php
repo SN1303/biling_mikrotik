@@ -4,7 +4,7 @@
     <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
       <div class="modal-header py-2 px-3 border-bottom">
         <h5 class="modal-title fw-bold mb-0" id="modalBayarDimukaLabel">
-          <i class="mdi mdi-calendar-fast text-primary me-1"></i>Bayar di Muka
+          <i class="mdi mdi-calendar-clock text-primary me-1"></i>Bayar di Muka
         </h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
       </div>

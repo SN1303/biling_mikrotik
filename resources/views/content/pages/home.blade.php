@@ -68,11 +68,17 @@ if ($hour >= 5 && $hour < 11) {
           curve: 'smooth',
           width: 3
         },
+        // Nilai per titik cukup lewat tooltip; label angka di grafik bertumpuk di layar HP
+        dataLabels: { enabled: false },
         xaxis: {
           categories: months,
           axisBorder: { show: false },
           axisTicks: { show: false },
           labels: {
+            rotate: 0,
+            hideOverlappingLabels: true,
+            // Di HP cukup nama bulan ("Jul"), tahun tetap terlihat di tooltip
+            formatter: (v) => (window.innerWidth < 576 && v ? String(v).split(' ')[0] : v),
             style: {
               colors: warnaRedup,
               fontSize: '12px',
@@ -82,22 +88,24 @@ if ($hour >= 5 && $hour < 11) {
         },
         yaxis: {
           labels: {
+            minWidth: 56,
             style: {
               colors: warnaRedup,
               fontSize: '12px'
             },
             formatter: function (val) {
               if (val >= 1000000) {
-                return 'Rp ' + (val / 1000000).toFixed(1) + 'M';
+                return (val / 1000000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt';
               } else if (val >= 1000) {
-                return 'Rp ' + (val / 1000).toFixed(0) + 'k';
+                return Math.round(val / 1000) + ' rb';
               }
-              return 'Rp ' + val.toLocaleString('id-ID');
+              return val.toLocaleString('id-ID');
             }
           }
         },
         tooltip: {
           theme: isDark ? 'dark' : 'light',
+          x: { formatter: (v, opts) => months[opts.dataPointIndex] ?? v },
           y: {
             formatter: function (val) {
               return 'Rp ' + val.toLocaleString('id-ID');

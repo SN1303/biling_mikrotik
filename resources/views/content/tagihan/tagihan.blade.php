@@ -199,7 +199,7 @@
                     <div class="fw-bold text-dark fs-6 text-truncate mb-0">
                       ${data || 'Tanpa Nama'}
                     </div>
-                    <small class="text-muted d-block" style="font-size: 0.75rem;">
+                    <small class="text-muted d-block text-truncate" style="font-size: 0.75rem;">
                       <i class="mdi mdi-receipt-text-outline me-1"></i>${noTagihanSafe || '-'}
                     </small>
                   </div>
@@ -212,12 +212,12 @@
 
                 <!-- Baris 2: Paket, Periode & WA Pelanggan -->
                 <div class="d-flex align-items-center justify-content-between gap-1 py-1 px-2 my-2 bg-light rounded-2 border" style="font-size: 0.75rem;">
-                  <div class="text-truncate">
+                  <div class="text-truncate" style="min-width: 0;">
                     <i class="mdi mdi-speedometer me-1 text-primary"></i>
                     <span class="fw-semibold text-dark">${paketSafe || 'Paket Internet'}</span>
                     <span class="text-muted">(${esc(periodeText)})</span>
                   </div>
-                  <div>
+                  <div class="flex-shrink-0 text-nowrap">
                     ${wa && wa !== '-' ? `<a href="https://wa.me/${String(wa).replace(/[^0-9]/g, '').replace(/^0/, '62')}" target="_blank" class="text-success fw-semibold text-decoration-none"><i class="mdi mdi-whatsapp me-1"></i>${wa}</a>` : '<span class="text-muted">No WA (-)</span>'}
                   </div>
                 </div>
@@ -1345,7 +1345,7 @@
         </a>
 
         <button type="button" class="btn btn-sm btn-primary d-flex align-items-center gap-1 shadow-xs py-1 px-2.5 header-btn" style="font-size: 0.8rem;" data-bs-toggle="modal" data-bs-target="#modalBayarDimuka">
-          <i class="mdi mdi-calendar-fast"></i>
+          <i class="mdi mdi-calendar-clock"></i>
           <span>Bayar di Muka</span>
         </button>
       </div>
