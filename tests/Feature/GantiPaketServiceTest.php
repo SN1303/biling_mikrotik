@@ -30,7 +30,7 @@ class GantiPaketServiceTest extends TestCase
   protected function setUp(): void
   {
     parent::setUp();
-    $this->assertSame('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
+    $this->assertStringStartsWith('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
 
     Auth::login(User::create(['name' => 'Kasir', 'email' => 'kasir@test', 'wa' => '1', 'password' => 'x', 'idRole' => 2]));
     $this->pelanggan = User::create(['name' => 'Budi', 'email' => 'budi@test', 'wa' => '2', 'password' => 'x', 'idRole' => 5])->id;
@@ -324,5 +324,53 @@ class GantiPaketServiceTest extends TestCase
     $this->assertStringContainsString('Tunggakan lama (beku): Rp 200.000', $teks);
     $this->assertStringContainsString('Total belum terbayar: Rp 350.000', $teks);
     $this->assertStringContainsString('Rp 200.000 → Rp 150.000', $teks);
+  }
+
+  public function test_telegram_petugas_memuat_peran(): void
+  {
+    $this->userMikrotik();
+    Auth::login(User::create(['name' => 'Budi', 'email' => 'kolektor@test', 'wa' => '9', 'password' => 'x', 'idRole' => 6]));
+    [$b, $t] = $this->bulanIni();
+    $id = $this->tagihan($b, $t);
+
+    $this->ganti($id);
+
+    $this->assertStringContainsString('Petugas: Budi (Kolektor)', $this->telegram->teks[0]);
+  }
+
+  public function test_pelanggan_isolir_tidak_di_push_ke_mikrotik_tapi_db_berubah(): void
+  {
+    $this->userMikrotik();
+    DB::table('lamtim_user_mikrotik_details')->where('idUser', $this->pelanggan)->update(['statusIsolir' => 1]);
+    [$b, $t] = $this->bulanIni();
+    $id = $this->tagihan($b, $t);
+
+    $res = $this->ganti($id);
+
+    $this->assertTrue($res['success']);
+    $this->assertSame([], $this->mikrotik->calls);
+    $this->assertSame('isolir', $res['data']['mikrotik']);
+    $this->assertSame($this->paketBaru, $this->idPaketUser());
+    $this->assertSame(150000.0, $this->totalDb($id));
+    $this->assertStringContainsString('sedang isolir', $this->telegram->teks[0]);
+    // "Aktifkan" memakai profileMikrotikUser: harus sudah profil paket baru, bukan paket lama
+    $kodeBaru = DB::table('lamtim_pakets')->where('id', $this->paketBaru)->value('kode');
+    $this->assertSame($kodeBaru, DB::table('lamtim_user_mikrotik_details')->where('idUser', $this->pelanggan)->value('profileMikrotikUser'));
+  }
+
+  public function test_lunas_otomatis_menyamakan_aksi_dan_mencatat_kelebihan_bayar(): void
+  {
+    $this->userMikrotik();
+    [$b, $t] = $this->bulanIni();
+    $id = $this->tagihan($b, $t, 200000, 0, 180000);
+    DB::table('lamtim_tagihans')->where('id', $id)->update(['aksi' => 'Cicilan', 'metode' => 'transfer']);
+
+    $this->ganti($id);
+
+    $row = $this->bill($id);
+    $this->assertSame(1, (int) $row->statusBayar);
+    $this->assertSame('Pembayaran', $row->aksi);
+    $this->assertSame('transfer', $row->metode);
+    $this->assertStringContainsString('kelebihan bayar Rp 30.000', $this->telegram->teks[0]);
   }
 }

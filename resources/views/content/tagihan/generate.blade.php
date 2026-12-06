@@ -207,6 +207,22 @@
 
     const periodeText = namaBulan[parseInt(bulan)] + ' ' + tahun;
 
+    // Pratinjau jumlah dari server (perkiraan; harga paket Rp 0 tetap dilewati saat proses)
+    let pratinjauHtml = '<p class="text-muted mb-0" style="font-size:0.875rem;">Tagihan akan dibuat untuk semua pelanggan aktif. Tagihan yang sudah ada akan dilewati.</p>';
+    try {
+      const res = await fetch(`{{ route('tagihan.generate-pratinjau') }}`, { headers: { 'Accept': 'application/json' } });
+      if (res.ok) {
+        const p = await res.json();
+        const fmt = (n) => new Intl.NumberFormat('id-ID').format(Number(n) || 0);
+        pratinjauHtml = `
+          <ul class="list-unstyled mb-0" style="font-size:0.9rem;">
+            <li class="mb-1"><i class="mdi mdi-file-document-plus-outline text-primary me-1"></i>± <strong>${fmt(p.akan_dibuat)}</strong> tagihan baru akan dibuat</li>
+            <li class="mb-1 text-muted"><i class="mdi mdi-check-circle-outline me-1"></i>${fmt(p.sudah_ada)} pelanggan sudah punya tagihan (dilewati)</li>
+            <li class="text-muted"><i class="mdi mdi-lock-outline me-1"></i>${fmt(p.isolir)} pelanggan sedang diisolir (tidak ditagih)</li>
+          </ul>`;
+      }
+    } catch (e) { /* pratinjau opsional: tetap lanjut dengan teks umum */ }
+
     Swal.fire({
       title: 'Generate Tagihan?',
       html: `
@@ -215,10 +231,10 @@
             <i class="mdi mdi-calendar-clock mdi-24px text-primary"></i>
             <div>
               <div class="text-muted small">Periode</div>
-              <div class="fw-bold">${periodeText}</div>
+              <div class="fw-bold">${escHtml(periodeText)}</div>
             </div>
           </div>
-          <p class="text-muted mb-0" style="font-size:0.875rem;">Tagihan akan dibuat untuk semua pelanggan aktif. Tagihan yang sudah ada akan dilewati.</p>
+          ${pratinjauHtml}
         </div>
       `,
       icon: 'question',
@@ -263,32 +279,38 @@
                         </div>
                         <div>
                           <div class="fw-bold">Generate Berhasil</div>
-                          <div class="text-muted" style="font-size:0.8rem;">${periodeText}</div>
+                          <div class="text-muted" style="font-size:0.8rem;">${escHtml(periodeText)}</div>
                         </div>
                       </div>
                       <div class="row g-2">
                         <div class="col-4">
                           <div class="result-stat rounded" style="background:#e8fadf;">
-                            <div class="result-value text-success">${createdUnpaid}</div>
+                            <div class="result-value text-success">${escHtml(createdUnpaid)}</div>
                             <div class="result-label text-success">Tagihan Baru</div>
                           </div>
                         </div>
                         <div class="col-4">
                           <div class="result-stat rounded" style="background:#e0f2fe;">
-                            <div class="result-value text-info">${gratis}</div>
+                            <div class="result-value text-info">${escHtml(gratis)}</div>
                             <div class="result-label text-info">Otomatis Lunas (Gratis)</div>
                           </div>
                         </div>
                         <div class="col-4">
                           <div class="result-stat rounded" style="background:#fff2d6;">
-                            <div class="result-value text-warning">${skipped}</div>
+                            <div class="result-value text-warning">${escHtml(skipped)}</div>
                             <div class="result-label text-warning">Dilewati</div>
+                          </div>
+                        </div>
+                        <div class="col-12">
+                          <div class="result-stat rounded" style="background:#ffe0db;">
+                            <div class="result-value text-danger">${escHtml(errors.length)}</div>
+                            <div class="result-label text-danger">Gagal</div>
                           </div>
                         </div>
                       </div>
                       ${errors.length > 0 ? `
                         <div class="mt-2 p-2 rounded" style="background:#ffe0db;">
-                          <small class="text-danger"><i class="mdi mdi-alert-circle me-1"></i>${errors.join(', ')}</small>
+                          <small class="text-danger"><i class="mdi mdi-alert-circle me-1"></i>${errors.map(escHtml).join(", ")}</small>
                         </div>
                       ` : ''}
                     </div>
@@ -299,11 +321,12 @@
 
             Swal.fire({
               title: 'Berhasil!',
-              html: `<p>Tagihan periode <strong>${periodeText}</strong> berhasil digenerate.</p>
+              html: `<p>Tagihan periode <strong>${escHtml(periodeText)}</strong> berhasil digenerate.</p>
                 <div class="d-flex justify-content-center gap-3 mt-2">
-                  <div class="text-center"><div class="fs-4 fw-bold text-success">${createdUnpaid}</div><small class="text-muted">Tagihan Baru</small></div>
-                  <div class="text-center"><div class="fs-4 fw-bold text-info">${gratis}</div><small class="text-muted">Lunas (Gratis)</small></div>
-                  <div class="text-center"><div class="fs-4 fw-bold text-warning">${skipped}</div><small class="text-muted">Dilewati</small></div>
+                  <div class="text-center"><div class="fs-4 fw-bold text-success">${escHtml(createdUnpaid)}</div><small class="text-muted">Tagihan Baru</small></div>
+                  <div class="text-center"><div class="fs-4 fw-bold text-info">${escHtml(gratis)}</div><small class="text-muted">Lunas (Gratis)</small></div>
+                  <div class="text-center"><div class="fs-4 fw-bold text-warning">${escHtml(skipped)}</div><small class="text-muted">Dilewati</small></div>
+                  <div class="text-center"><div class="fs-4 fw-bold text-danger">${escHtml(errors.length)}</div><small class="text-muted">Gagal</small></div>
                 </div>`,
               icon: 'success',
               confirmButtonText: 'OK',
@@ -322,7 +345,7 @@
                 <div class="result-card shadow-sm">
                   <div class="alert alert-danger d-flex align-items-center gap-2 mb-0 rounded-3">
                     <i class="mdi mdi-alert-circle mdi-24px"></i>
-                    <div>${data.message || 'Gagal membuat tagihan bulanan.'}</div>
+                    <div>${escHtml(data.message || 'Gagal membuat tagihan bulanan.')}</div>
                   </div>
                 </div>
               `;
@@ -362,13 +385,6 @@
         }
       }
     });
-  });
-
-  // Auto-select current month
-  document.addEventListener('DOMContentLoaded', function() {
-    const bulanSelect = document.getElementById('filter-bulan');
-    const currentMonth = new Date().getMonth() + 1;
-    if (bulanSelect) bulanSelect.value = currentMonth;
   });
 </script>
 @endsection
@@ -443,7 +459,7 @@
       <div class="card generate-card shadow-sm">
         <div class="card-header">
           <h5><i class="mdi mdi-flash me-2"></i>Generate Tagihan Bulanan</h5>
-          <p>Buat tagihan untuk semua pelanggan aktif pada periode tertentu</p>
+          <p>Buat tagihan bulan berjalan untuk semua pelanggan aktif</p>
         </div>
         <div class="card-body p-4">
           <div class="period-selector mb-4">
@@ -451,35 +467,23 @@
               <label for="filter-tahun" class="form-label">
                 <i class="mdi mdi-calendar me-1"></i>Tahun
               </label>
-              <select id="filter-tahun" class="form-select">
-                @php
-                  $currentYear = (int) date('Y');
-                  for ($year = $currentYear + 1; $year >= $currentYear; $year--) {
-                    echo "<option value=\"{$year}\"" . ($year == $currentYear ? ' selected' : '') . ">{$year}</option>";
-                  }
-                @endphp
+              {{-- Dikunci ke bulan berjalan: server selalu membuat tagihan untuk bulan saat ini --}}
+              @php $sekarang = now(); @endphp
+              <select id="filter-tahun" class="form-select" disabled>
+                <option value="{{ $sekarang->year }}" selected>{{ $sekarang->year }}</option>
               </select>
             </div>
             <div class="form-group">
               <label for="filter-bulan" class="form-label">
                 <i class="mdi mdi-calendar-month me-1"></i>Bulan
               </label>
-              <select id="filter-bulan" class="form-select">
-                <option value="1">Januari</option>
-                <option value="2">Februari</option>
-                <option value="3">Maret</option>
-                <option value="4">April</option>
-                <option value="5">Mei</option>
-                <option value="6">Juni</option>
-                <option value="7">Juli</option>
-                <option value="8">Agustus</option>
-                <option value="9">September</option>
-                <option value="10">Oktober</option>
-                <option value="11">November</option>
-                <option value="12">Desember</option>
+              @php $namaBulanPenuh = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']; @endphp
+              <select id="filter-bulan" class="form-select" disabled>
+                <option value="{{ $sekarang->month }}" selected>{{ $namaBulanPenuh[$sekarang->month] }}</option>
               </select>
             </div>
           </div>
+          <div class="form-text mb-3"><i class="mdi mdi-information-outline me-1"></i>Tagihan selalu dibuat untuk bulan berjalan.</div>
 
           <div class="d-grid">
             <button id="btn-generate" class="btn btn-primary btn-lg">

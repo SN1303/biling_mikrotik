@@ -62,3 +62,38 @@ $menuCollapsed = ($configData['menuCollapsed'] === 'layout-menu-collapsed') ? js
     window.location.reload();
   }
 </script>
+
+<script>
+  // Helper global: escape HTML untuk data tak tepercaya (null/undefined -> '')
+  window.escHtml = function (s) {
+    if (s === null || s === undefined) return '';
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  // Escape sekali saja: nilai yang sudah di-escape server (Yajra) di-decode dulu, supaya tidak tampil "&amp;"
+  window.escSekali = function (s) {
+    if (s === null || s === undefined) return '';
+    var asli = String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+      .replace(/&#0?39;/g, "'").replace(/&amp;/g, '&');
+    return window.escHtml(asli);
+  };
+
+  // Helper global: konfirmasi hapus seragam (teks polos, bukan html)
+  window.konfirmasiHapus = function (judul, teks, opsi) {
+    return Swal.fire(Object.assign({
+      icon: 'warning',
+      title: judul,
+      text: teks,
+      showCancelButton: true,
+      confirmButtonText: 'Ya, hapus',
+      cancelButtonText: 'Batal',
+      reverseButtons: true,
+      focusCancel: true,
+      buttonsStyling: false,
+      customClass: {
+        confirmButton: 'btn btn-danger',
+        cancelButton: 'btn btn-outline-secondary me-2'
+      }
+    }, opsi || {}));
+  };
+</script>

@@ -10,6 +10,17 @@ $hasUserMikrotikValue = $hasUserMikrotik ?? false;
 $hasNamaMikrotikUserValue = $hasNamaMikrotikUser ?? false;
 @endphp
 <script>
+  // Toggle tampil/sembunyi password
+  document.addEventListener("click", function (e) {
+    const b = e.target.closest(".pw-toggle");
+    if (!b) return;
+    const inp = document.querySelector(b.dataset.target);
+    if (!inp) return;
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    b.querySelector("i").className = show ? "mdi mdi-eye-off-outline" : "mdi mdi-eye-outline";
+  });
+
   const paketData = @json(Helper::getPaketGrouped());
 
   document.getElementById('kategori').addEventListener('change', function() {
@@ -46,20 +57,19 @@ $hasNamaMikrotikUserValue = $hasNamaMikrotikUser ?? false;
         if (res.status) {
           let dariDb = @json($dariDbValue);
 
-          let options = '<option value="">Pilih Secret</option>';
+          $secretSelect.empty().append(new Option("Pilih Secret", ""));
           res.data.forEach(function(item) {
-            let selected = item.name === dariDb ? 'selected' : '';
-            options += '<option value="' + item.name + '" ' + selected +
-              ' data-id="' + (item['.id'] || '') + '"' +
-              ' data-service="' + (item.service || '') + '"' +
-              ' data-profile="' + (item.profile || '') + '"' +
-              ' data-password="' + (item.password || '') + '"' +
-              ' data-local="' + (item['local-address'] || '') + '"' +
-              ' data-remote="' + (item['remote-address'] || '') + '">' +
-              item.name +
-              '</option>';
+            const opt = new Option(item.name, item.name, false, item.name === dariDb);
+            $(opt).attr({
+              "data-id": item[".id"] || "",
+              "data-service": item.service || "",
+              "data-profile": item.profile || "",
+              "data-password": item.password || "",
+              "data-local": item["local-address"] || "",
+              "data-remote": item["remote-address"] || ""
+            });
+            $secretSelect.append(opt);
           });
-          $secretSelect.html(options);
 
           // Inisialisasi Select2 dengan search
           $secretSelect.select2({
@@ -417,7 +427,7 @@ $hasNamaMikrotikUserValue = $hasNamaMikrotikUser ?? false;
           const marker = L.marker(position, {
             icon
           }).addTo(map);
-          marker.bindPopup(`<b>ODC</b><br>Nama: ${item.nama}<br>Port: ${item.port}<br>Port Sisa: ${item.portSisa}<br>Port OLT: ${item.portOlt}`);
+          marker.bindPopup(`<b>ODC</b><br>Nama: ${escHtml(item.nama)}<br>Port: ${escHtml(item.port)}<br>Port Sisa: ${escHtml(item.portSisa)}<br>Port OLT: ${escHtml(item.portOlt)}`);
           odcMap[item.id] = position;
 
           // Garis dari server pusat ke ODC dengan animasi modern
@@ -432,7 +442,7 @@ $hasNamaMikrotikUserValue = $hasNamaMikrotikUser ?? false;
           const marker = L.marker(position, {
             icon
           }).addTo(map);
-          marker.bindPopup(`<b>ODP</b><br>Nama: ${item.nama}<br>Port: ${item.port}<br>Port Sisa: ${item.portSisa}<br>Port ODC: ${item.portOdc}`);
+          marker.bindPopup(`<b>ODP</b><br>Nama: ${escHtml(item.nama)}<br>Port: ${escHtml(item.port)}<br>Port Sisa: ${escHtml(item.portSisa)}<br>Port ODC: ${escHtml(item.portOdc)}`);
           odpMap[item.id] = position;
 
           // Jika ODC-nya sudah tersedia dengan animasi modern
@@ -472,7 +482,7 @@ $hasNamaMikrotikUserValue = $hasNamaMikrotikUser ?? false;
           const marker = L.marker(position, {
             icon: userIcon
           }).addTo(map);
-          marker.bindPopup(`<b>USER</b><br>ID User: ${item.idUser}`);
+          marker.bindPopup(`<b>USER</b><br>ID User: ${escHtml(item.idUser)}`);
 
           // Jika ODP-nya sudah tersedia dengan animasi modern
           if (item.idOdp && odpMap[item.idOdp]) {
@@ -527,7 +537,7 @@ $hasNamaMikrotikUserValue = $hasNamaMikrotikUser ?? false;
           const marker = L.marker(position, {
             icon
           }).addTo(map);
-          marker.bindPopup(`<b>${item.type}</b><br>Nama : ${item.nama}<br>Port : ${item.port}<br>Port Sisa : ${item.portSisa}<br>Port OLT : ${item.portOlt}`);
+          marker.bindPopup(`<b>${escHtml(item.type)}</b><br>Nama : ${escHtml(item.nama)}<br>Port : ${escHtml(item.port)}<br>Port Sisa : ${escHtml(item.portSisa)}<br>Port OLT : ${escHtml(item.portOlt)}`);
 
           // Simpan posisi ODC berdasarkan ID
           odcMap[item.id] = position;
@@ -543,7 +553,7 @@ $hasNamaMikrotikUserValue = $hasNamaMikrotikUser ?? false;
           const marker = L.marker(position, {
             icon
           }).addTo(map);
-          marker.bindPopup(`<b>${item.type}</b><br>Nama : ${item.nama}<br>Port : ${item.port}<br>Port Sisa : ${item.portSisa}<br>Port ODC : ${item.portOdc}`);
+          marker.bindPopup(`<b>${escHtml(item.type)}</b><br>Nama : ${escHtml(item.nama)}<br>Port : ${escHtml(item.port)}<br>Port Sisa : ${escHtml(item.portSisa)}<br>Port ODC : ${escHtml(item.portOdc)}`);
 
           // Simpan posisi ODP
           odpMap[item.id] = position;
@@ -798,11 +808,12 @@ $hasNamaMikrotikUserValue = $hasNamaMikrotikUser ?? false;
             </div>
             <div class="col-md-2 mb-3">
               <div class="input-group input-group-merge">
-                <div class="form-floating form-floating-outline w-100">
-                  <input readonly value="{{ $query->user_mikrotik?->password ?? '' }}" type="text" name="password-api"
+                <div class="form-floating form-floating-outline flex-grow-1">
+                  <input readonly value="{{ $query->user_mikrotik?->password ?? '' }}" type="password" autocomplete="off" name="password-api"
                     id="password-api" class="form-control" />
                   <label>password Api</label>
                 </div>
+                <button type="button" class="btn btn-outline-secondary pw-toggle" data-target="#password-api" aria-label="Tampilkan password"><i class="mdi mdi-eye-outline"></i></button>
               </div>
             </div>
           </div>
@@ -823,11 +834,12 @@ $hasNamaMikrotikUserValue = $hasNamaMikrotikUser ?? false;
 
             <div class="col-md-4 mb-3">
               <div class="input-group input-group-merge">
-                <div class="form-floating form-floating-outline w-100">
-                  <input type="text" id="password" name="password" class="form-control"
+                <div class="form-floating form-floating-outline flex-grow-1">
+                  <input type="password" autocomplete="new-password" id="password" name="password" class="form-control"
                     value="{{ $query->user_mikrotik?->password ?? '' }}" />
                   <label>Password Secret</label>
                 </div>
+                <button type="button" class="btn btn-outline-secondary pw-toggle" data-target="#password" aria-label="Tampilkan password"><i class="mdi mdi-eye-outline"></i></button>
               </div>
             </div>
           </div>

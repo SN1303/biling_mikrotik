@@ -22,7 +22,7 @@ class EditPelangganTest extends TestCase
   protected function setUp(): void
   {
     parent::setUp();
-    $this->assertSame('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
+    $this->assertStringStartsWith('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
     $this->withoutMiddleware(VerifyCsrfToken::class);
     $this->actingAs(User::create(['name' => 'Admin', 'email' => 'admin@test', 'wa' => '1', 'password' => 'x', 'idRole' => 1, 'isActive' => 1]));
 

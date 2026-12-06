@@ -9,6 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 
@@ -131,7 +133,7 @@ class StaffController extends Controller
 
       // Kirim info akun (login + link + menu sesuai role) ke Telegram yang sama dengan notif.
       // kirim() tidak pernah melempar exception, jadi tidak mengganggu pembuatan staf.
-      $telegram->kirim($this->pesanAkunBaru($user, $request->password));
+      $telegram->kirim($this->pesanAkunBaru($user));
 
       return response()->json([
         'success' => true,
@@ -139,9 +141,10 @@ class StaffController extends Controller
         'data' => $user,
       ], 201);
     } catch (\Throwable $e) {
+      Log::error('Gagal menyimpan staf: ' . $e->getMessage());
       return response()->json([
         'success' => false,
-        'message' => 'Terjadi kesalahan saat menyimpan data: ' . $e->getMessage(),
+        'message' => 'Terjadi kesalahan saat menyimpan data.',
       ], 500);
     }
   }
@@ -149,7 +152,7 @@ class StaffController extends Controller
   /**
    * Teks info akun staf baru untuk dikirim ke Telegram (teks biasa, tanpa format Markdown).
    */
-  private function pesanAkunBaru(User $user, string $plainPassword): string
+  private function pesanAkunBaru(User $user): string
   {
     [$label, $menu] = $this->infoRole((int) $user->idRole);
     $link = rtrim((string) config('app.url'), '/') ?: 'https://nms.kangnetwork.net';
@@ -161,7 +164,7 @@ class StaffController extends Controller
       '',
       "🔗 Link  : {$link}",
       "👤 Login : {$user->email}",
-      "🔑 Pass  : {$plainPassword}",
+      '🔑 Pass  : diberikan langsung oleh Super Admin (tidak dikirim lewat Telegram)',
       "🎫 Role  : {$label}",
       '',
       'Login pakai email di atas (buka lewat HP juga bisa). Menu yang bisa kamu akses:',
@@ -182,7 +185,7 @@ class StaffController extends Controller
   {
     return match ($idRole) {
       1 => ['Super Admin', ['Akses penuh: Pelanggan, MikroTik, Tagihan, Pemetaan, Manajemen Staf, Pengaturan']],
-      2 => ['Admin', ['Pelanggan (tambah/edit)', 'MikroTik & Pemetaan', 'Tagihan & Generate Invoice', 'Manajemen Staf']],
+      2 => ['Admin', ['Pelanggan (tambah/edit)', 'MikroTik & Pemetaan', 'Tagihan & Generate Invoice', 'Pengaturan server (MikroTik, OLT, Paket)']],
       3 => ['Bendahara', ['Dashboard keuangan & arus kas', 'Tagihan & Generate Invoice', 'Rekap Kas & Riwayat Pembayaran']],
       4 => ['Teknisi', ['Daftar Pelanggan (alamat, WA, foto)', 'Peta Jaringan (lokasi pelanggan & ODP)', 'Pemakaian Bandwidth Bulan Ini']],
       6 => ['Kolektor', ['Daftar tagihan: tab Belum Bayar', 'Tab Sudah Bayar / cicilan bulan ini']],
@@ -282,11 +285,16 @@ class StaffController extends Controller
       $user->idRole = (int) $request->idRole;
       $user->isActive = (int) $request->isActive;
 
-      if (!empty($request->password)) {
+      $passwordBerubah = !empty($request->password);
+      if ($passwordBerubah) {
         $user->password = Hash::make($request->password);
+        $user->remember_token = Str::random(60);
       }
 
       $user->save();
+      if ($passwordBerubah) {
+        $this->jagaSesiSendiri($user);
+      }
 
       return response()->json([
         'success' => true,
@@ -294,9 +302,10 @@ class StaffController extends Controller
         'data' => $user,
       ]);
     } catch (\Throwable $e) {
+      Log::error('Gagal memperbarui staf: ' . $e->getMessage());
       return response()->json([
         'success' => false,
-        'message' => 'Gagal memperbarui data: ' . $e->getMessage(),
+        'message' => 'Gagal memperbarui data.',
       ], 500);
     }
   }
@@ -334,10 +343,25 @@ class StaffController extends Controller
         'isActive' => $user->isActive,
       ]);
     } catch (\Throwable $e) {
+      Log::error('Gagal mengubah status staf: ' . $e->getMessage());
       return response()->json([
         'success' => false,
-        'message' => 'Gagal mengubah status: ' . $e->getMessage(),
+        'message' => 'Gagal mengubah status.',
       ], 500);
+    }
+  }
+
+  /**
+   * Setelah password berubah, AuthenticateSession mematikan sesi lain milik akun tsb.
+   * Kalau yang diubah akun si pengubah sendiri, perbarui hash di sesi ini supaya tidak ikut keluar.
+   */
+  private function jagaSesiSendiri(User $user): void
+  {
+    if ($user->id === Auth::id()) {
+      // User di guard juga diganti: AuthenticateSession menyimpan hash dari user guard setelah
+      // controller selesai, jadi bila masih objek lama hash lama yang tersimpan dan sesi ini ikut mati
+      Auth::setUser($user);
+      session(['password_hash_' . Auth::getDefaultDriver() => $user->getAuthPassword()]);
     }
   }
 
@@ -371,16 +395,19 @@ class StaffController extends Controller
 
     try {
       $user->password = Hash::make($request->password);
+      $user->remember_token = Str::random(60);
       $user->save();
+      $this->jagaSesiSendiri($user);
 
       return response()->json([
         'success' => true,
         'message' => "Password untuk '{$user->name}' berhasil direset.",
       ]);
     } catch (\Throwable $e) {
+      Log::error('Gagal mereset password staf: ' . $e->getMessage());
       return response()->json([
         'success' => false,
-        'message' => 'Gagal mereset password: ' . $e->getMessage(),
+        'message' => 'Gagal mereset password.',
       ], 500);
     }
   }
@@ -415,9 +442,10 @@ class StaffController extends Controller
         'message' => "Akun staf '{$name}' berhasil dihapus.",
       ]);
     } catch (\Throwable $e) {
+      Log::error('Gagal menghapus staf: ' . $e->getMessage());
       return response()->json([
         'success' => false,
-        'message' => 'Gagal menghapus data: ' . $e->getMessage(),
+        'message' => 'Gagal menghapus data.',
       ], 500);
     }
   }

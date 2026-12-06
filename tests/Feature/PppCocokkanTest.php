@@ -78,6 +78,15 @@ class PppCocokkanTest extends TestCase
     Http::assertNothingSent();
   }
 
+  public function test_belum_pernah_online_tidak_dianggap_offline(): void
+  {
+    self::$secret = ['rizal@tj-1' => false, 'bagos@tj-6' => false, 'baru@tj-1' => false];
+    self::$aktif = ['rizal@tj-1'];
+    $this->cocokkan();
+    $this->assertNull($this->b($this->baru)->ppp_online);
+    $this->assertNull($this->b($this->baru)->ppp_offline_sejak);
+  }
+
   public function test_offline_sejak_tidak_digeser(): void
   {
     $awal = $this->b($this->bagos)->ppp_offline_sejak;

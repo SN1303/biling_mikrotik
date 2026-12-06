@@ -29,7 +29,7 @@ class AksesTeknisiTest extends TestCase
   protected function setUp(): void
   {
     parent::setUp();
-    $this->assertSame('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
+    $this->assertStringStartsWith('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
     $this->withoutMiddleware(VerifyCsrfToken::class);
 
     $this->olt = DB::table('lamtim_olts')->insertGetId(['kode' => 'OLT1', 'nama' => 'OLT Pusat', 'latitude' => -5.1, 'longitude' => 105.6]);

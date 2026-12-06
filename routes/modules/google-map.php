@@ -25,19 +25,19 @@ Route::prefix('google-map')->as('google-map.')->controller(GoogleMapController::
     Route::put('/olt/{id}', 'updateOLT')->name('olt.update')->middleware('role:1,2');
     Route::delete('/olt/{id}', 'deleteOLT')->name('olt.delete')->middleware('role:1,2');
 
-    // ODC
+    // ODC (hapus: hanya Admin)
     Route::get('/odcs', 'getODCs')->name('odcs');
     Route::get('/odc/{id}', 'getODC')->name('odc.show');
     Route::post('/odc', 'createODC')->name('odc.create');
     Route::put('/odc/{id}', 'updateODC')->name('odc.update');
-    Route::delete('/odc/{id}', 'deleteODC')->name('odc.delete');
+    Route::delete('/odc/{id}', 'deleteODC')->name('odc.delete')->middleware('role:1,2');
 
     // ODP
     Route::get('/odps', 'getODPs')->name('odps');
     Route::get('/odp/{id}', 'getODP')->name('odp.show');
     Route::post('/odp', 'createODP')->name('odp.create');
     Route::put('/odp/{id}', 'updateODP')->name('odp.update');
-    Route::delete('/odp/{id}', 'deleteODP')->name('odp.delete');
+    Route::delete('/odp/{id}', 'deleteODP')->name('odp.delete')->middleware('role:1,2');
 
     // Client
     Route::get('/clients', [GoogleMapClientController::class, 'getClients'])->name('clients');
@@ -53,5 +53,5 @@ Route::prefix('google-map')->as('google-map.')->controller(GoogleMapController::
     // === AREA ===
     Route::post('/area', 'createArea')->name('area.create');
     Route::put('/area/{id}', 'updateArea')->name('area.update');
-    Route::delete('/area/{id}', 'deleteArea')->name('area.delete');
+    Route::delete('/area/{id}', 'deleteArea')->name('area.delete')->middleware('role:1,2');
 });

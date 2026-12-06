@@ -221,6 +221,10 @@ body {
 }
 
 /* Custom Scrollbar for Sidebar */
+/* Sidebar hanya gulir vertikal; cegah scrollbar horizontal di bawah menu */
+.layout-menu .menu-inner {
+  overflow-x: hidden !important;
+}
 #layout-menu::-webkit-scrollbar,
 .menu-inner::-webkit-scrollbar {
   width: 5px;

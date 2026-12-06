@@ -25,7 +25,7 @@ class GenieAcsServiceTest extends TestCase
   protected function setUp(): void
   {
     parent::setUp();
-    $this->assertSame('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
+    $this->assertStringStartsWith('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
     config(['services.genieacs.url' => 'http://acs.test:7557', 'services.genieacs.online_menit' => 10]);
   }
 
@@ -120,7 +120,7 @@ class GenieAcsServiceTest extends TestCase
     $this->assertNull($hasil['ont']['wifi']['ssid5']);
   }
 
-  public function test_cari_lewat_pppoe_lalu_simpan_sn(): void
+  public function test_cari_lewat_pppoe_hanya_saran_tanpa_menulis(): void
   {
     Http::fake(['acs.test:7557/devices/*' => Http::response([self::device()])]);
     $client = $this->client('rizal@tji-1');
@@ -128,8 +128,11 @@ class GenieAcsServiceTest extends TestCase
     $hasil = $this->service()->ontPelanggan($client);
 
     Http::assertSent(fn(Request $r) => json_decode($r['query'], true) === ['VirtualParameters.pppoeUsername' => 'rizal@tji-1']);
-    $this->assertSame('terhubung', $hasil['status']);
-    $this->assertSame('ZTEGC1234567', $client->fresh()->ont_sn);
+    // GET tidak boleh menulis: satu kandidat hanya jadi saran, SN disimpan lewat "Hubungkan"
+    $this->assertSame('kandidat', $hasil['status']);
+    $this->assertCount(1, $hasil['kandidat']);
+    $this->assertSame('ZTEGC1234567', $hasil['kandidat'][0]['sn']);
+    $this->assertNull($client->fresh()->ont_sn);
   }
 
   public function test_pppoe_cocok_dua_ont_jadi_kandidat(): void
@@ -149,7 +152,7 @@ class GenieAcsServiceTest extends TestCase
     // ZTE: jalur password ada, tapi nilainya disembunyikan (kosong)
     Http::fake(['acs.test:7557/devices/*' => Http::response([self::device(['WlanPassword' => 'cadangan123'], 'ZTEGC1234567', 2,
       ['1' => ['SSID' => 'RIZAL-NET', 'KeyPassphrase' => '']])])]);
-    $hasil = $this->service()->ontPelanggan($this->client());
+    $hasil = $this->service()->ontPelanggan($this->client('rizal@tji-1', 'ZTEGC1234567'));
     $this->assertSame('cadangan123', $hasil['ont']['wifi']['password']);
   }
 
@@ -178,7 +181,7 @@ class GenieAcsServiceTest extends TestCase
   public function test_offline_bila_lastinform_lama(): void
   {
     Http::fake(['acs.test:7557/devices/*' => Http::response([self::device([], 'ZTEGC1234567', 30)])]);
-    $hasil = $this->service()->ontPelanggan($this->client());
+    $hasil = $this->service()->ontPelanggan($this->client('rizal@tji-1', 'ZTEGC1234567'));
     $this->assertFalse($hasil['ont']['online']);
   }
 

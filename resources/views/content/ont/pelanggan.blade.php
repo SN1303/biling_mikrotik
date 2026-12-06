@@ -161,7 +161,11 @@
     @elseif ($galat)
       <div class="alert alert-warning mb-0"><i class="mdi mdi-lan-disconnect me-1"></i> {{ $galat }}</div>
     @elseif (($hasil['status'] ?? 'belum') === 'kandidat')
+      @if (count($hasil['kandidat']) === 1)
+      <p class="mb-3">Username PPPoE <strong>{{ $pelanggan->user_mikrotik->namaMikrotikUser }}</strong> cocok dengan satu ONT. Periksa lalu hubungkan ONT ini ke pelanggan:</p>
+      @else
       <p class="mb-3">Username PPPoE <strong>{{ $pelanggan->user_mikrotik->namaMikrotikUser }}</strong> cocok dengan lebih dari satu ONT. Pilih ONT milik pelanggan ini:</p>
+      @endif
       <div class="list-group">
         @foreach ($hasil['kandidat'] as $k)
         <div class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -170,7 +174,7 @@
             <small class="text-muted">{{ $k['model'] }} · {{ $k['online'] ? 'online' : 'offline' }}@if ($k['lastInform']) · lapor {{ $k['lastInform']->locale('id')->diffForHumans() }}@endif</small>
           </div>
           @if ($bisaHubungkan)
-          <button type="button" class="btn btn-sm btn-primary btn-pilih-ont" data-sn="{{ $k['sn'] }}">Pilih</button>
+          <button type="button" class="btn btn-sm btn-primary btn-pilih-ont" data-sn="{{ $k['sn'] }}">{{ count($hasil['kandidat']) === 1 ? 'Hubungkan' : 'Pilih' }}</button>
           @endif
         </div>
         @endforeach
@@ -183,7 +187,7 @@
       </div>
     @else
       <div class="d-flex align-items-center gap-2 mb-3">
-        <span class="badge rounded-pill bg-label-{{ $ont['online'] ? 'success' : 'secondary' }}">
+        <span class="badge rounded-pill bg-label-{{ $ont['online'] ? 'success' : 'danger' }}">
           <i class="mdi mdi-circle mdi-10px me-1"></i>{{ $ont['online'] ? 'Online' : 'Offline' }}
         </span>
         @if ($ont['lastInform'])

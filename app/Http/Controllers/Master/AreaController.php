@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Master;
 use App\Http\Controllers\Controller;
 use App\Services\AreaService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 class AreaController extends Controller
@@ -54,9 +55,10 @@ class AreaController extends Controller
         'data' => $area
       ], 201);
     } catch (\Exception $e) {
+      Log::error('Gagal menambahkan area: ' . $e->getMessage());
       return response()->json([
         'success' => false,
-        'message' => 'Gagal menambahkan area: ' . $e->getMessage()
+        'message' => 'Gagal menambahkan area.'
       ], 500);
     }
   }
@@ -94,9 +96,10 @@ class AreaController extends Controller
         'data' => $area
       ]);
     } catch (\Exception $e) {
+      Log::error('Gagal mengupdate area: ' . $e->getMessage());
       return response()->json([
         'success' => false,
-        'message' => 'Gagal mengupdate area: ' . $e->getMessage()
+        'message' => 'Gagal mengupdate area.'
       ], 500);
     }
   }
@@ -110,6 +113,15 @@ class AreaController extends Controller
       // Decrypt ID
       $decryptedId = decrypt($id);
 
+      // FK user_details.idArea ON DELETE CASCADE: menghapus area ikut menghapus data pelanggannya
+      $dipakai = \App\Models\Lamtim_user_details::where('idArea', $decryptedId)->count();
+      if ($dipakai > 0) {
+        return response()->json([
+          'success' => false,
+          'message' => "Area masih dipakai {$dipakai} pelanggan. Pindahkan pelanggannya ke area lain dulu.",
+        ], 400);
+      }
+
       // Hapus data melalui service
       $this->service->delete($decryptedId);
 
@@ -118,9 +130,10 @@ class AreaController extends Controller
         'message' => 'Area berhasil dihapus'
       ]);
     } catch (\Exception $e) {
+      Log::error('Gagal menghapus area: ' . $e->getMessage());
       return response()->json([
         'success' => false,
-        'message' => 'Gagal menghapus area: ' . $e->getMessage()
+        'message' => 'Gagal menghapus area.'
       ], 500);
     }
   }

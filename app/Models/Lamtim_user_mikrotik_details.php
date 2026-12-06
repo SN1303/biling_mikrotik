@@ -6,7 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Lamtim_user_mikrotik_details extends Model
 {
-  protected $hidden = ['created_at'];
+  // password PPPoE tidak ikut serialisasi JSON/array; baca eksplisit ($x->password) bila memang perlu
+  protected $hidden = ['created_at', 'password'];
   protected $guarded = [];
 
   protected $casts = [

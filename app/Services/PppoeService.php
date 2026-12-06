@@ -12,7 +12,7 @@ class PppoeService
      * Generate username dan password PPPoE berdasarkan nama pelanggan dan ODP (ID atau Kode ODP)
      * Aturan:
      * - Username: <nama_slug>@<kode_odp> (mengambil KODE ODP, mempertahankan tanda strip -)
-     * - Password: Sama persis dengan username (mempermudah teknisi lapangan)
+     * - Password: acak 8-10 karakter huruf kecil/angka tanpa karakter membingungkan (bukan username)
      * - Anti-duplikasi otomatis: <nama_slug>2@<kode_odp>, dst.
      *
      * @param string $name
@@ -85,7 +85,19 @@ class PppoeService
 
         return [
             'username' => $candidate,
-            'password' => $candidate,
+            'password' => self::randomPassword(),
         ];
+    }
+
+    /** Password PPPoE acak 8-10 karakter, huruf kecil + angka tanpa karakter ambigu (0/o, 1/l/i). */
+    public static function randomPassword(): string
+    {
+        $alfabet = 'abcdefghjkmnpqrstuvwxyz23456789';
+        $panjang = random_int(8, 10);
+        $hasil = '';
+        for ($n = 0; $n < $panjang; $n++) {
+            $hasil .= $alfabet[random_int(0, strlen($alfabet) - 1)];
+        }
+        return $hasil;
     }
 }

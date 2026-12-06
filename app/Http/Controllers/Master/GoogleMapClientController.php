@@ -7,8 +7,10 @@ use App\Models\Lamtim_odp;
 use App\Models\Lamtim_user_details;
 use App\Models\Lamtim_user_mikrotik_details;
 use App\Models\User;
+use App\Services\MikrotikService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Pelanggan di halaman peta: daftar, detail, tambah/lengkapi dari secret MikroTik, ubah, hapus.
@@ -75,8 +77,8 @@ class GoogleMapClientController extends Controller
         $validated = $request->validate([
             'nama' => 'required|string|max:255',
             'wa' => 'nullable|string|max:20',
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
             'idOdp' => 'nullable|integer|exists:lamtim_odps,id',
             'portOdp' => 'nullable|integer|min:0',
             'idKategori' => 'nullable|integer',
@@ -99,6 +101,9 @@ class GoogleMapClientController extends Controller
         if (empty($validated['ip']) && !empty($validated['secretName']) && !empty($validated['idMikrotik'])) {
             $validated['ip'] = $this->cariIpAktif((int) $validated['idMikrotik'], $validated['secretName']);
         }
+
+        // Nilai 'isolir' dari form peta diabaikan (status isolir bukan urusan peta)
+        $statusPeta = ($validated['status'] ?? null) === 'isolir' ? null : ($validated['status'] ?? null);
 
         // Username PPPoE sudah ada (mis. hasil sinkron MikroTik)? Lengkapi data pelanggan
         // yang sudah ada, JANGAN buat pelanggan baru (dulu ini membuat pelanggan dobel).
@@ -162,8 +167,9 @@ class GoogleMapClientController extends Controller
                 'profileMikrotikUser' => $validated['secretProfile'] ?? null,
                 'password' => $validated['secretPassword'] ?? null,
                 'localAdress' => $validated['ip'] ?? null,
-                'statusIsolir' => ($validated['status'] ?? 'online') === 'isolir' ? 1 : 0,
-                'status' => $validated['status'] ?? 'online',
+                // Form peta tidak menyentuh router: isolir hanya lewat Kelola Isolir / MikrotikService
+                'statusIsolir' => 0,
+                'status' => $statusPeta ?? 'online',
                 'keterangan' => $validated['keterangan'] ?? null,
             ]);
 
@@ -176,7 +182,8 @@ class GoogleMapClientController extends Controller
             return response()->json(['success' => true, 'message' => 'Client berhasil ditambahkan', 'data' => $client]);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+            Log::error('Gagal menambah client peta: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal menyimpan data. Coba lagi.'], 500);
         }
     }
 
@@ -186,9 +193,9 @@ class GoogleMapClientController extends Controller
         $validated = $request->validate([
             'nama' => 'nullable|string|max:255',
             'wa' => 'nullable|string|max:20',
-            'latitude' => 'nullable|numeric',
-            'longitude' => 'nullable|numeric',
-            'idOdp' => 'nullable|integer',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'idOdp' => 'nullable|integer|exists:lamtim_odps,id',
             'portOdp' => 'nullable|integer|min:0',
             'idKategori' => 'nullable|integer',
             'idPaket' => 'nullable|integer',
@@ -264,8 +271,8 @@ class GoogleMapClientController extends Controller
             'password' => $validated['secretPassword'] ?? $client->password,
             'localAdress' => $validated['ip'] ?? $client->localAdress,
             'keterangan' => $validated['keterangan'] ?? $client->keterangan,
-            'status' => $validated['status'] ?? $client->status,
-            'statusIsolir' => isset($validated['status']) ? ($validated['status'] === 'isolir' ? 1 : 0) : $client->statusIsolir,
+            // statusIsolir sengaja tidak diubah: form peta tidak menyentuh router (isolir hanya lewat Kelola Isolir)
+            'status' => ($validated['status'] ?? null) === 'isolir' ? $client->status : ($validated['status'] ?? $client->status),
         ]);
 
         // Update user_details (area, tglDaftar, tglJatuhTempo)
@@ -371,21 +378,71 @@ class GoogleMapClientController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+            Log::error('Gagal melengkapi client peta: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal menyimpan data. Coba lagi.'], 500);
         }
     }
 
     public function deleteClient($id)
     {
-        $client = Lamtim_user_mikrotik_details::findOrFail($id);
+        $client = Lamtim_user_mikrotik_details::with('user')->findOrFail($id);
+        $user = $client->user;
 
-        DB::beginTransaction();
-        // Restore parent ODP port
-        if ($client->idOdp) {
-            Lamtim_odp::where('id', $client->idOdp)->increment('portSisa');
+        // Sama dengan UserController::destroy: tagihan & transaksi ikut terhapus (cascade),
+        // jadi blokir bila sudah pernah ada uang masuk.
+        if ($user && \App\Models\Lamtim_transaksi::where('idUser', $user->id)->where('total', '>', 0)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pelanggan ini sudah memiliki riwayat pembayaran sehingga tidak bisa dihapus. Nonaktifkan pelanggan saja agar riwayat keuangan tetap tersimpan.',
+            ], 400);
         }
-        $client->delete();
-        DB::commit();
+
+        // Tagihan (lunas/belum) juga ikut terhapus oleh cascade: jangan hapus akun yang sudah punya tagihan
+        if ($user && (int) $user->idRole === 5 && \App\Models\Lamtim_tagihans::where('idUser', $user->id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pelanggan ini sudah memiliki tagihan sehingga tidak bisa dihapus. Nonaktifkan pelanggan saja agar riwayat tagihan tetap tersimpan.',
+            ], 400);
+        }
+
+        // Matikan secret PPPoE di router dulu supaya pelanggan terhapus tidak internetan gratis.
+        // Router tidak terjangkau -> batalkan (jangan hapus data tapi secret masih aktif).
+        // Semua secret milik akun ini, karena menghapus akun ikut menghapus semua baris detailnya.
+        $semuaDetail = ($user && (int) $user->idRole === 5)
+            ? Lamtim_user_mikrotik_details::where('idUser', $user->id)->get()
+            : collect([$client]);
+        foreach ($semuaDetail as $detail) {
+            if (!$detail->idMikrotik || !$detail->namaMikrotikUser) {
+                continue;
+            }
+            $hasil = app(MikrotikService::class)->disablePppoeUser((int) $detail->idMikrotik, $detail->namaMikrotikUser);
+            if (!$hasil['success'] && empty($hasil['tidak_ditemukan'])) {
+                Log::warning("Hapus client #{$client->id} dibatalkan: gagal disable secret '{$detail->namaMikrotikUser}': " . ($hasil['message'] ?? ''));
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal menonaktifkan PPPoE di MikroTik, pelanggan belum dihapus. Pastikan router terjangkau lalu coba lagi.',
+                ], 502);
+            }
+        }
+
+        try {
+            DB::beginTransaction();
+            // Restore parent ODP port
+            if ($client->idOdp) {
+                Lamtim_odp::where('id', $client->idOdp)->increment('portSisa');
+            }
+            if ($user && (int) $user->idRole === 5) {
+                // Hapus akun pelanggan: data terkait ikut terhapus seperti UserController::destroy
+                $user->delete();
+            } else {
+                $client->delete();
+            }
+            DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error("Gagal hapus client #{$id}: " . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal menghapus pelanggan. Coba lagi.'], 500);
+        }
 
         return response()->json(['success' => true, 'message' => 'Client berhasil dihapus']);
     }

@@ -156,7 +156,7 @@ $(function() {
     function addLog(msg, type = 'info') {
         const time = new Date().toLocaleTimeString();
         const color = type === 'success' ? 'text-success' : (type === 'error' ? 'text-danger' : 'text-primary');
-        logs.prepend(`<div class="mb-1 ${color}">[${time}] ${msg}</div>`);
+        logs.prepend(`<div class="mb-1 ${color}">[${time}] ${escHtml(msg)}</div>`);
     }
 
     $('.btn-sync:not(#btn-sync-pelanggan)').on('click', function() {
@@ -192,7 +192,7 @@ $(function() {
                         select.empty().prop('disabled', false);
                         if (res.data && res.data.length > 0) {
                             res.data.forEach(item => {
-                                select.append(`<option value="${item.id}">${item.nama}</option>`);
+                                select.append(new Option(item.nama, item.id));
                             });
                         }
                         $('[data-type="jaringan"]').prop('disabled', false);
@@ -221,7 +221,7 @@ $(function() {
         const progressBar = $('#sync-progress-bar');
         const progressText = $('#progress-text');
 
-        btn.prop('disabled', true);
+        btn.prop('disabled', true).html('<i class="mdi mdi-loading mdi-spin me-1"></i> Menyinkronkan...');
         status.removeClass('d-none');
         progressContainer.removeClass('d-none');
         progressBar.css('width', '0%').text('0%');
@@ -243,7 +243,7 @@ $(function() {
                         progressBar.css('width', '100%').text('100%');
                         progressText.text('Selesai! Tidak ada data.');
                         addLog('Tidak ada pelanggan yang perlu disinkronisasi.', 'info');
-                        btn.html('<i class="mdi mdi-check-circle me-1"></i> Selesai');
+                        btn.html('<i class="mdi mdi-sync me-1"></i> Sinkron Ulang').prop('disabled', false);
                         return;
                     }
 
@@ -262,14 +262,25 @@ $(function() {
     function processBatch(allSecrets, totalData, currentIndex, idMikrotik, progressBar, progressText, status, btn) {
         const batchSize = 10;
         const currentBatch = allSecrets.slice(currentIndex, currentIndex + batchSize);
-        
+        if (currentIndex === 0) {
+            window.syncGagal = 0;
+            window.syncErrors = [];
+        }
+
         if (currentBatch.length === 0) {
             // Selesai
             status.addClass('d-none');
-            btn.html('<i class="mdi mdi-check-circle me-1"></i> Selesai').prop('disabled', true);
+            btn.html('<i class="mdi mdi-sync me-1"></i> Sinkron Ulang').prop('disabled', false);
             progressText.text(`Selesai memproses ${totalData} data.`);
-            addLog(`Sinkronisasi pelanggan selesai.`, 'success');
-            Swal.fire({ icon: 'success', title: 'Berhasil!', text: 'Sinkronisasi pelanggan selesai.', timer: 2000, showConfirmButton: false });
+            if (window.syncGagal > 0) {
+                // Secret yang ditolak server (mis. username sudah dipakai pelanggan lain) jangan dilaporkan sukses
+                window.syncErrors.slice(0, 20).forEach(e => addLog(`GAGAL: ${e}`, 'error'));
+                addLog(`Sinkronisasi selesai dengan ${window.syncGagal} data gagal.`, 'error');
+                Swal.fire({ icon: 'warning', title: 'Selesai dengan catatan', text: `${window.syncGagal} data gagal disinkronkan. Lihat log di bawah.` });
+            } else {
+                addLog(`Sinkronisasi pelanggan selesai.`, 'success');
+                Swal.fire({ icon: 'success', title: 'Berhasil!', text: 'Sinkronisasi pelanggan selesai.', timer: 2000, showConfirmButton: false });
+            }
             return;
         }
 
@@ -282,6 +293,8 @@ $(function() {
             data: { _token: '{{ csrf_token() }}', id_mikrotik: idMikrotik, secrets: currentBatch },
             success: function(res) {
                 if (res.status) {
+                    window.syncGagal += Number((res.details || {}).failed || 0);
+                    window.syncErrors.push(...((res.details || {}).errors || []));
                     // Update UI
                     progressBar.css('width', `${percent}%`).text(`${percent}%`);
                     progressText.text(`Memproses ${processedSoFar} dari ${totalData}...`);
@@ -301,7 +314,7 @@ $(function() {
     function handleSyncError(msg, btn, status, progressContainer) {
         status.addClass('d-none');
         if (progressContainer) progressContainer.addClass('d-none');
-        btn.prop('disabled', false);
+        btn.prop('disabled', false).html('<i class="mdi mdi-sync me-1"></i> Mulai Sinkron');
         addLog(`ERROR: ${msg}`, 'error');
         Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
     }

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Mikrotik;
 use App\Http\Controllers\Controller;
 use App\Models\Lamtim_odc;
 use App\Models\Lamtim_odp;
+use App\Models\Lamtim_user_mikrotik_details;
+use App\SendRespon\LamtimResponse;
 use App\Services\BaseService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -31,13 +33,13 @@ class OdpController extends Controller
   {
     $validated = $request->validate([
       //'olt' => 'required|numeric',
-      'odc' => 'required_without:odp_parent|nullable|numeric',
+      'odc' => 'required_without:odp_parent|nullable|numeric|exists:lamtim_odcs,id',
       'nama' => 'required|string|max:255',
-      'kode' => 'required|string|max:255|unique:lamtim_odcs,kode',
+      'kode' => 'required|string|max:255|unique:lamtim_odps,kode',
       'port' => 'required|numeric',
       'portodc' => 'required_with:odc|nullable|numeric',
       'sisa' => 'required|numeric',
-      'odp_parent' => 'nullable|numeric',
+      'odp_parent' => 'nullable|numeric|exists:lamtim_odps,id',
     ]);
 
     if ((int)$validated['sisa'] > (int)$validated['port']) {
@@ -67,15 +69,18 @@ class OdpController extends Controller
   {
     $validated = $request->validate([
       //'olt' => 'required|string',
-      'odc' => 'required_without:odp_parent|nullable|string',
+      'odc' => 'required_without:odp_parent|nullable|numeric|exists:lamtim_odcs,id',
       'nama' => 'required|string|max:255',
-      'kode' => 'required|string|max:255',
+      'kode' => 'required|string|max:255|unique:lamtim_odps,kode,' . $this->idDari($id),
       'port' => 'required|numeric',
       'portodc' => 'required_with:odc|nullable|numeric',
       'sisa' => 'required|numeric',
-      'odp_parent' => 'nullable|numeric',
+      'odp_parent' => 'nullable|numeric|exists:lamtim_odps,id',
 
     ]);
+    if (!empty($validated['odp_parent']) && (int) $validated['odp_parent'] === $this->idDari($id)) {
+      return response()->json(['message' => 'ODP tidak bisa menjadi parent dirinya sendiri.'], 422);
+    }
     if ((int)$validated['sisa'] > (int)$validated['port']) {
       return response()->json(['message' => 'Port sisa tidak boleh lebih dari total port.'], 422);
     }
@@ -98,8 +103,31 @@ class OdpController extends Controller
    */
   public function destroy(string $id)
   {
+    $idOdp = $this->idDari($id);
+    if (!$idOdp) {
+      return LamtimResponse::badRequest('ID tidak valid.');
+    }
+    // Sama dengan GoogleMapController::deleteODP
+    $child = Lamtim_odp::where('idOdp', $idOdp)->count();
+    $pelanggan = Lamtim_user_mikrotik_details::where('idOdp', $idOdp)->count();
+    if ($child > 0 || $pelanggan > 0) {
+      $bagian = [];
+      if ($child > 0) $bagian[] = "{$child} ODP turunan";
+      if ($pelanggan > 0) $bagian[] = "{$pelanggan} pelanggan";
+      return LamtimResponse::badRequest('ODP tidak bisa dihapus, masih ada ' . implode(', ', $bagian) . ' yang terhubung.');
+    }
     return $this->service->deleteWithStockAdjustment($id);
   }
+  /** ID terenkripsi dari route -> int, null bila tidak valid */
+  private function idDari(string $id): ?int
+  {
+    try {
+      return (int) decrypt($id);
+    } catch (\Throwable $e) {
+      return null;
+    }
+  }
+
   public function json(Request $request)
   {
     \App\Services\PortUsageService::recalculateAll();

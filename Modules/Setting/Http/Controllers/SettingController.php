@@ -5,7 +5,9 @@ namespace Modules\Setting\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class SettingController extends Controller
 {
@@ -18,15 +20,25 @@ class SettingController extends Controller
     {
         $request->validate([
             'password' => 'required|current_password',
-            'groups' => 'required|array',
+            'groups' => 'required|array|min:1',
+            'groups.*' => 'string|in:pelanggan,tagihan,layanan,infrastruktur,pemetaan,logs',
         ], [
             'password.required' => 'Masukkan password akun Anda untuk melanjutkan.',
             'password.current_password' => 'Password salah. Data tidak dihapus.',
-            'groups.required' => 'Pilih minimal satu kelompok data yang akan dihapus.'
+            'groups.required' => 'Pilih minimal satu kelompok data yang akan dihapus.',
+            'groups.*.in' => 'Kelompok data tidak dikenal.',
         ]);
 
         $groups = $request->groups;
         $deletedTables = [];
+
+        // Jejak audit ditulis SEBELUM data dihapus (password tidak ikut dicatat)
+        Log::warning('Hapus bersih data dimulai', [
+            'oleh' => $request->user()->id,
+            'email' => $request->user()->email,
+            'ip' => $request->ip(),
+            'groups' => $groups,
+        ]);
 
         try {
             // Catatan: Truncate di MySQL adalah DDL dan menyebabkan implicit commit, 
@@ -66,6 +78,7 @@ class SettingController extends Controller
 
             if (in_array('pemetaan', $groups)) {
                 $this->safeTruncate('lamtim_areas');
+                $this->hapusFileFoto();
                 $this->safeTruncate('lamtim_fotos');
                 $deletedTables[] = 'Data Pemetaan (Area, Foto)';
             }
@@ -75,20 +88,40 @@ class SettingController extends Controller
                 $deletedTables[] = 'Data Log Sistem';
             }
 
-            Schema::enableForeignKeyConstraints();
+            Log::warning('Hapus bersih data selesai', ['oleh' => $request->user()->id, 'dihapus' => $deletedTables]);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Berhasil menghapus: ' . implode(', ', $deletedTables)
             ]);
 
-        } catch (\Exception $e) {
-            Schema::enableForeignKeyConstraints();
+        } catch (\Throwable $e) {
+            Log::error('Hapus bersih data gagal: ' . $e->getMessage(), ['oleh' => $request->user()->id]);
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal menghapus data: ' . $e->getMessage()
+                'message' => 'Gagal menghapus data. Periksa log server.'
             ], 500);
+        } finally {
+            Schema::enableForeignKeyConstraints();
         }
+    }
+
+    /**
+     * Hapus file foto di disk 'public' sebelum barisnya dihapus, supaya tidak jadi file yatim.
+     */
+    private function hapusFileFoto(): void
+    {
+        if (!Schema::hasTable('lamtim_fotos')) {
+            return;
+        }
+        DB::table('lamtim_fotos')->whereNotNull('foto')->orderBy('id')->chunkById(200, function ($rows) {
+            foreach ($rows as $row) {
+                if (\App\Models\Lamtim_foto::pathAman($row->foto)) {
+                    Storage::disk(\App\Models\Lamtim_foto::DISK)->delete($row->foto);
+                    Storage::disk(\App\Models\Lamtim_foto::DISK_LAMA)->delete($row->foto);
+                }
+            }
+        });
     }
 
     private function safeTruncate($table)

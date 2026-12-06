@@ -3,7 +3,7 @@
 @section('title', 'Mapping Server')
 
 @section("vendor-style")
-<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
 <style>
   #map {
     height: 100vh;
@@ -276,7 +276,7 @@
 @section("vendor-script")
 {{-- <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"
   integrity="sha256-WBkoXOwTeyKclOHuWtc+i2uENFpDZ9YPdf5Hf+D7ewM=" crossorigin=""></script> --}}
-<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 @endsection
 
 @section('page-script')
@@ -497,7 +497,7 @@
       if (item.type === 'ODC') {
         // Tambahkan marker
         const marker = L.marker(position, { icon }).addTo(map);
-        marker.bindPopup(`<b>${item.type}</b><br>Nama : ${item.nama}<br>Port : ${item.port}<br>Port Sisa : ${item.portSisa}<br>Port OLT : ${item.portOlt}`);
+        marker.bindPopup(`<b>${escHtml(item.type)}</b><br>Nama : ${escHtml(item.nama)}<br>Port : ${escHtml(item.port)}<br>Port Sisa : ${escHtml(item.portSisa)}<br>Port OLT : ${escHtml(item.portOlt)}`);
 
         // Simpan posisi ODC berdasarkan ID
         odcMap[item.id] = position;
@@ -511,7 +511,7 @@
 
       } else if (item.type === 'ODP') {
         const marker = L.marker(position, { icon }).addTo(map);
-        marker.bindPopup(`<b>${item.type}</b><br>Nama : ${item.nama}<br>Port : ${item.port}<br>Port Sisa : ${item.portSisa}<br>Port ODC : ${item.portOdc}`);
+        marker.bindPopup(`<b>${escHtml(item.type)}</b><br>Nama : ${escHtml(item.nama)}<br>Port : ${escHtml(item.port)}<br>Port Sisa : ${escHtml(item.portSisa)}<br>Port ODC : ${escHtml(item.portOdc)}`);
 
         // Simpan posisi ODP
         odpMap[item.id] = position;

@@ -25,7 +25,7 @@ class OntPelangganTest extends TestCase
   protected function setUp(): void
   {
     parent::setUp();
-    $this->assertSame('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
+    $this->assertStringStartsWith('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
     $this->withoutMiddleware(VerifyCsrfToken::class);
     config(['services.genieacs.url' => 'http://acs.test:7557', 'services.genieacs.online_menit' => 10]);
 
@@ -35,7 +35,7 @@ class OntPelangganTest extends TestCase
     DB::table('lamtim_user_details')->insert(['idUser' => $this->pelanggan]);
     $this->client = DB::table('lamtim_user_mikrotik_details')->insertGetId([
       'idUser' => $this->pelanggan, 'idPaket' => $paket, 'statusIsolir' => 0,
-      'namaMikrotikUser' => 'rizal@tji-1', 'wifi_name' => 'NAMA-LAMA',
+      'namaMikrotikUser' => 'rizal@tji-1', 'wifi_name' => 'NAMA-LAMA', 'ont_sn' => 'ZTEGC1234567',
     ]);
   }
 

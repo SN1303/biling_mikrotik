@@ -118,6 +118,45 @@ class TagihanRepository
     return [$ppn, $dpp + $ppn];
   }
 
+  /**
+   * Pelanggan yang ditagih pada generate bulan $now (dipakai generate & pratinjau, supaya hitungannya sama).
+   * $diisolir = true mengembalikan pelanggan yang lolos syarat lain tapi dilewati karena sedang diisolir.
+   */
+  private function queryPelangganDitagih(Carbon $now, bool $diisolir = false)
+  {
+    return User::where('idRole', 5)
+      ->where('isActive', 1)
+      ->whereHas('user_mikrotik', function ($q) use ($diisolir) {
+        // Disengaja (keputusan pemilik, Des 2026): pelanggan yang sedang diisolir
+        // saat tagihan dibuat tidak ditagih untuk bulan itu.
+        $q->where('statusIsolir', $diisolir ? 1 : 0);
+      })
+      ->whereHas('user_detail', function ($q) use ($now) {
+        $q->where('statusTagihan', 1)
+          // pelanggan baru dilewati sampai bulan "mulai ditagih" (masa PSB)
+          ->where(fn ($m) => $m->whereNull('mulaiTagih')->orWhere('mulaiTagih', '<=', $now->copy()->startOfMonth()->toDateString()));
+      });
+  }
+
+  /** Pratinjau generate bulan berjalan: berapa tagihan akan dibuat & berapa dilewati */
+  public function pratinjauGenerate(): array
+  {
+    $now = Carbon::now();
+    $ditagih = $this->queryPelangganDitagih($now)->pluck('id');
+    $sudahAda = $this->model::where('bulan', $now->month)
+      ->where('tahun', $now->year)
+      ->whereIn('idUser', $ditagih)
+      ->count();
+
+    return [
+      'bulan' => $now->month,
+      'tahun' => $now->year,
+      'akan_dibuat' => $ditagih->count() - $sudahAda,
+      'sudah_ada' => $sudahAda,
+      'isolir' => $this->queryPelangganDitagih($now, true)->count(),
+    ];
+  }
+
   public function generateTagihanBulananRepo()
   {
     $result = [
@@ -128,33 +167,34 @@ class TagihanRepository
       //'processed_users' => [],
     ];
 
-    $users = User::where('idRole', 5)
-      ->where('isActive', 1)
-      ->whereHas('user_mikrotik', function ($q) {
-        $q->where('statusIsolir', 0);
-      })
-      ->whereHas('user_detail', function ($q) {
-        $q->where('statusTagihan', 1)
-          // pelanggan baru dilewati sampai bulan "mulai ditagih" (masa PSB)
-          ->where(fn ($m) => $m->whereNull('mulaiTagih')->orWhere('mulaiTagih', '<=', Carbon::now()->startOfMonth()->toDateString()));
-      })
+    // Waktu diambil sekali agar periode & tanggal konsisten sepanjang proses
+    $now = Carbon::now();
+
+    $users = $this->queryPelangganDitagih($now)
       ->with(['user_mikrotik:id,idUser,idPaket,diskon'])
       ->with(['user_mikrotik.paket:id,idKategori,nama,price'])
       ->with(['user_mikrotik.paket.kategori:id,nama'])
       ->with(['user_detail:id,idUser,statusPpn,statusTagihan,tglJatuhTempo'])
       ->get(['id', 'name', 'isActive']);
 
+    // Tagihan periode ini yang sudah ada, dimuat sekali (hindari query per pelanggan)
+    $sudahAda = array_flip($this->model::where('bulan', $now->month)
+      ->where('tahun', $now->year)
+      ->pluck('idUser')
+      ->all());
+
     foreach ($users as $user) {
 
       try {
-        $existingTagihan = $this->model::where('idUser', $user->id)
-          ->where('bulan', Carbon::now()->month)
-          ->where('tahun', Carbon::now()->year)
-          ->first();
+        if (isset($sudahAda[$user->id])) {
+          $result['skipped']++;
+          continue;
+        }
+
         // Diskon khusus bulan ini — harus cocok bulan DAN tahun, dan belum dihapus
         $getDiskonBulanIni = Lamtim_diskon::where('idUser', $user->id)
-          ->where('bulan', Carbon::now()->month)
-          ->where('tahun', Carbon::now()->year)
+          ->where('bulan', $now->month)
+          ->where('tahun', $now->year)
           ->whereNull('deleted_at')
           ->first();
 
@@ -169,13 +209,6 @@ class TagihanRepository
         } else {
           $nilaiDiskon = 0;
         }
-
-        if ($existingTagihan) {
-          $result['skipped']++;
-          continue;
-        }
-
-        $now = Carbon::now();
 
         $hargaPaket = (float) ($user->user_mikrotik->paket->price ?? 0);
 
@@ -214,7 +247,7 @@ class TagihanRepository
           'create_by' => Auth::id() ?? 1,
           'statusBayar' => $isGratis ? 1 : 0,
           'terbayar' => 0,
-          'tglBayar' => $isGratis ? Carbon::now() : null,
+          'tglBayar' => $isGratis ? $now : null,
           'prosesBy' => $isGratis ? (Auth::id() ?? 1) : null,
           'prosesNama' => $isGratis ? (Auth::check() ? Auth::user()->name : 'Sistem') : null,
           'metode' => $isGratis ? 'gratis' : null,
@@ -232,7 +265,7 @@ class TagihanRepository
             'idTagihan' => $rawTagihanId,
             'metodeBayar' => 'gratis',
             'namaPaket' => optional($user->user_mikrotik->paket)->nama ?? 'Paket Gratis',
-            'tglBayar' => Carbon::now(),
+            'tglBayar' => $now,
             'prosesBy' => Auth::id() ?? 1,
             'prosesNama' => Auth::check() ? Auth::user()->name : 'Sistem',
             'harga' => $hargaPaket,
@@ -249,9 +282,10 @@ class TagihanRepository
         //$result['processed_users'][] = $user->id;
       } catch (QueryException $e) {
         DB::rollBack();
-        // 23000 = pelanggaran unique (idUser, bulan, tahun): tagihan sudah dibuat
+        // MySQL 1062 = duplicate key (idUser, bulan, tahun): tagihan sudah dibuat
         // oleh proses generate lain yang berjalan bersamaan → anggap dilewati.
-        if ($e->getCode() === '23000') {
+        // Error 23000 lain (FK, NOT NULL) tetap dicatat sebagai error.
+        if (($e->errorInfo[1] ?? null) === 1062) {
           $result['skipped']++;
           continue;
         }
@@ -264,8 +298,9 @@ class TagihanRepository
         if (DB::transactionLevel() > 0) DB::rollBack();
         $result['errors'][] = [
           'user_id' => $user->id,
-          'message' => $e->getMessage(),
+          'message' => 'Gagal menyimpan tagihan',
         ];
+        Log::error("Generate tagihan user {$user->id} gagal: " . $e->getMessage());
       }
     }
 

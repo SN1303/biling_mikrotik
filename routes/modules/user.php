@@ -32,5 +32,6 @@ Route::prefix('user')->as('user.')->controller(UserController::class)->group(fun
 Route::prefix('foto')->as('foto.')->controller(FotoController::class)->group(function () {
   Route::post('/upload', 'store')->name('store')->middleware('role:1,2,4,7');
   Route::get('/user/{id}', 'getByUser')->name('user');
+  Route::get('/{id}/lihat', 'lihat')->name('lihat');
   Route::delete('/{id}', 'destroy')->name('destroy')->middleware('role:1,2,4,7');
 });

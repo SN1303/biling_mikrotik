@@ -38,7 +38,7 @@ class IpPoolController extends Controller
     public function pull(Request $request)
     {
         $request->validate([
-            'idMikrotik' => 'required|numeric'
+            'idMikrotik' => 'required|integer|exists:lamtim_mikrotiks,id'
         ]);
 
         $pools = MikrotikMulti::commandApi2($request->idMikrotik, '/ip/pool/print');

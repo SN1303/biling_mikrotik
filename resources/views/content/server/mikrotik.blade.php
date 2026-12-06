@@ -38,9 +38,9 @@
           name: 'isActive',
           render: function (data, type, row) {
             if (data == 1) {
-              return '<span class="badge bg-success">Aktif</span>';
+              return '<span class="badge bg-label-success" title="Status pengaturan di billing, bukan status koneksi">Aktif</span>';
             } else {
-              return '<span class="badge bg-danger">Off</span>';
+              return '<span class="badge bg-label-secondary" title="Dinonaktifkan di billing (bukan berarti perangkat mati)">Nonaktif</span>';
             }
           }
         },
@@ -75,7 +75,7 @@
                     <i class="mdi mdi-script-text-outline me-1"></i> Skrip manual
                   </a>
                   <div class="dropdown-divider"></div>
-                   <a class="dropdown-item btn-delete text-danger fw-bold" href="javascript:void(0);" data-id="${data}">
+                   <a class="dropdown-item btn-delete text-danger fw-bold" href="javascript:void(0);" data-id="${data}" data-nama="${escSekali(row.nama)}">
                     <i class="mdi mdi-trash-can-outline me-1"></i> Delete
                   </a>
                 </div>
@@ -93,7 +93,7 @@
           render: function() {
             return ''
           }
-        }],
+        }, { targets: [3, 9], responsivePriority: 1 }, { targets: [7], responsivePriority: 2 }, { targets: [2, 5], responsivePriority: 100 }, { targets: [4, 6, 8], responsivePriority: 10000 }],
 
         destroy: !0,
         dom: '<"card-header flex-column flex-md-row"<"head-label text-center"><"dt-action-buttons text-end pt-3 pt-md-0"B>>' +
@@ -119,7 +119,7 @@
           details: {
             display: $.fn.dataTable.Responsive.display.modal({
               header: function (e) {
-                return "Details of " + e.data().nama;
+                return "Rincian " + escSekali(e.data().nama);
               }
             }),
             type: "column",
@@ -188,20 +188,9 @@
 
     $(document).on('click', '.btn-delete', function () {
       const id = $(this).data('id'); // ID terenkripsi
+      const nama = $(this).data('nama');
 
-      Swal.fire({
-        title: "Yakin ingin menghapus?",
-        text: "Data yang dihapus tidak dapat dikembalikan!",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "YA, HAPUS!",
-        cancelButtonText: "BATAL",
-        buttonsStyling: false,
-        customClass: {
-          confirmButton: "btn btn-primary me-2",
-          cancelButton: "btn btn-outline-danger"
-        }
-      }).then((result) => {
+      konfirmasiHapus('Yakin ingin menghapus?', `Hapus Mikrotik "${nama}"? Data tidak bisa dikembalikan.`).then((result) => {
         if (result.isConfirmed) {
           $.ajax({
             url: `/mikrotik/${id}`,
@@ -211,7 +200,7 @@
             },
             success: function (response) {
               // TOASTR SUCCESS
-              toastr.options = {
+              toastr.options = { escapeHtml: true,
                 closeButton: true,
                 progressBar: true,
                 positionClass: "toast-top-right",
@@ -221,9 +210,9 @@
 
               table.ajax.reload(null, false); // false untuk tidak reset ke halaman pertama
             },
-            error: function () {
+            error: function (xhr) {
               // TOASTR ERROR
-              toastr.options = {
+              toastr.options = { escapeHtml: true,
                 closeButton: true,
                 progressBar: true,
                 positionClass: "toast-top-right",
@@ -297,7 +286,8 @@
       }).then(r => {
         if (!r.isConfirmed) return;
         $.ajax({ url: urlNotif(id, aksi), method: 'POST', headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') } })
-          .done(res => toastr.success(res.message))
+          // 207: sebagian profile gagal dipasang/dicabut → peringatan, bukan sukses
+          .done(res => (res.gagal && res.gagal.length) ? toastr.warning(res.message) : toastr.success(res.message))
           .fail(xhr => toastr.error((xhr.responseJSON || {}).message || 'Gagal menghubungi MikroTik.'));
       });
     });
@@ -321,9 +311,9 @@
       const form = document.getElementById("form-add-new-record");
       form.querySelector('[name="nama"]').value = "MIKROTIK1";
       form.querySelector('[name="kode"]').value = "MK1";
-      form.querySelector('[name="username"]').value = "budut22";
-      form.querySelector('[name="password"]').value = "budut22";
-      form.querySelector('[name="ip"]').value = "192.168.98.1";
+      form.querySelector('[name="username"]').value = "username_api";
+      form.querySelector('[name="password"]').value = "password_api";
+      form.querySelector('[name="ip"]').value = "192.168.0.1";
       form.querySelector('[name="port"]').value = "8728";
       form.querySelector('[name="isActive"]').value = "1";
     }
@@ -441,7 +431,7 @@
         </div>
       </div>
       <div class="col-sm-12">
-        <button type="submit" class="btn btn-primary data-submit me-sm-3 me-1">Submit</button>
+        <button type="submit" class="btn btn-primary data-submit me-sm-3 me-1">Simpan</button>
         <button type="reset" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">Cancel</button>
       </div>
     </form>

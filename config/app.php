@@ -57,6 +57,9 @@ return [
 
   'url' => env('APP_URL', 'http://localhost'),
 
+  // Host tambahan yang dipercaya selain APP_URL (pisah koma), lihat App\Http\Middleware\TrustHosts
+  'trusted_hosts' => env('TRUSTED_HOSTS', ''),
+
   'asset_url' => env('ASSET_URL'),
 
   /*

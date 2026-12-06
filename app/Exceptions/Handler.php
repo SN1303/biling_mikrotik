@@ -16,6 +16,9 @@ class Handler extends ExceptionHandler
         'current_password',
         'password',
         'password_confirmation',
+        'password5',
+        'pppoe_password',
+        'secretPassword',
     ];
 
     /**

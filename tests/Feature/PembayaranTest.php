@@ -25,7 +25,7 @@ class PembayaranTest extends TestCase
   protected function setUp(): void
   {
     parent::setUp();
-    $this->assertSame('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
+    $this->assertStringStartsWith('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
 
     $kasir = User::create(['name' => 'Kasir', 'email' => 'kasir@test', 'wa' => '1', 'password' => 'x', 'idRole' => 2]);
     Auth::login($kasir);
@@ -46,7 +46,7 @@ class PembayaranTest extends TestCase
 
   private function bayar(int $idTagihan, array $input): array
   {
-    return app(TagihanService::class)->bayarTagihan(encrypt($idTagihan), Request::create('/', 'POST', $input + ['metode_bayar' => 'cash']));
+    return app(TagihanService::class)->bayarTagihan(encrypt($idTagihan), Request::create('/', 'POST', $input + ['metode_bayar' => 'cod']));
   }
 
   private function tagihanDb(int $id): object

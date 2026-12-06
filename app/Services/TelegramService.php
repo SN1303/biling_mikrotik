@@ -42,6 +42,12 @@ class TelegramService
       try {
         $data = ['chat_id' => (string) config('services.telegram.chat_id'), 'text' => $bagian] + ($html ? ['parse_mode' => 'HTML'] : []);
         $res = Http::asForm()->timeout(10)->post($url, $data);
+        // HTML ditolak (mis. "can't parse entities"): kirim ulang sebagai teks polos supaya laporan
+        // tetap sampai, bukan gagal terus tiap menit
+        if ($html && $res->status() === 400 && str_contains((string) $res->json('description'), 'parse entities')) {
+          $data = ['chat_id' => $data['chat_id'], 'text' => html_entity_decode(strip_tags($bagian), ENT_QUOTES | ENT_HTML5)];
+          $res = Http::asForm()->timeout(10)->post($url, $data);
+        }
         $gagal = !$res->successful() || !$res->json('ok') ? 'Telegram menolak pesan: ' . $res->json('description') : null;
       } catch (\Throwable $e) {
         // Pesan exception memuat URL berisi token bot: jangan sampai masuk log

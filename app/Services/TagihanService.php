@@ -16,12 +16,17 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Yajra\DataTables\DataTables;
 use App\Utils\Logger;
 
 class TagihanService
 {
   use ApiResponseTrait, DatabaseErrorHandlerTrait;
+
+  /** Metode bayar yang boleh dipilih kasir (sama dengan pilihan di tagihan.blade.php). 'gratis' hanya dibuat sistem. */
+  public const METODE_BAYAR_KASIR = ['cod', 'transfer', 'qris', 'ewallet'];
 
   protected TagihanRepository $repository;
 
@@ -80,6 +85,7 @@ class TagihanService
     $baris[] = match ($d['mikrotikStatus']) {
       'ok' => 'MikroTik: profil baru terpasang ✅',
       'gagal' => '⚠️ MikroTik: GAGAL push profil — perlu sync ulang',
+      'isolir' => 'MikroTik: dilewati karena pelanggan sedang isolir (profil baru dipasang saat diaktifkan)',
       default => 'MikroTik: dilewati (tidak ada data PPPoE)',
     };
     $baris[] = "Petugas: {$d['petugas']}";
@@ -127,8 +133,10 @@ class TagihanService
     $persenPpn = ((int) $user->user_detail?->statusPpn === 1) ? (float) config('billing.ppn', 11) : 0.0;
 
     $petugas = Auth::user()?->name ?? 'Sistem';
+    // Di Telegram, petugas ditampilkan bersama perannya, mis. "Budi (Kolektor)"
+    $petugasTelegram = Auth::user() ? $petugas . ' (' . Auth::user()->role_name . ')' : $petugas;
 
-    [$berjalan, $rencana, $totalLama] = DB::transaction(function () use ($um, $paketBaru, $idUser, $bulan, $tahun, $diskon, $persenPpn, $petugas) {
+    [$berjalan, $rencana, $totalLama, $kelebihan] = DB::transaction(function () use ($um, $paketBaru, $idUser, $bulan, $tahun, $diskon, $persenPpn, $petugas) {
       $um->update(['idPaket' => $paketBaru->id, 'idKategori' => $paketBaru->idKategori]);
 
       // Baca dengan kunci: pembayaran yang masuk bersamaan tidak tertimpa.
@@ -141,6 +149,7 @@ class TagihanService
         $persenPpn
       );
       $totalLama = (float) ($berjalan->total ?? 0);
+      $kelebihan = 0.0;
 
       if ($rencana !== null) {
         $ubah = [
@@ -152,16 +161,30 @@ class TagihanService
           'statusBayar' => $rencana['statusBayar'],
         ];
         if ($rencana['lunasKarenaCicilan']) {
-          $ubah += ['tglBayar' => now(), 'prosesBy' => Auth::id(), 'prosesNama' => $petugas];
+          // Lunas otomatis: aksi/metode disamakan dengan pelunasan biasa (bukan lagi 'Cicilan')
+          $ubah += [
+            'tglBayar' => now(),
+            'prosesBy' => Auth::id(),
+            'prosesNama' => $petugas,
+            'aksi' => 'Pembayaran',
+            'metode' => $berjalan->metode ?: 'ganti paket',
+          ];
+          $kelebihan = max(0, (float) ($berjalan->terbayar ?? 0) - $rencana['total']);
         }
         $berjalan->update($ubah);
       }
 
-      return [$berjalan, $rencana, $totalLama];
+      return [$berjalan, $rencana, $totalLama, $kelebihan];
     });
 
     $mikrotikStatus = 'dilewati';
-    if ($um->idMikrotik && $um->namaMikrotikUser) {
+    if ((int) $um->statusIsolir === 1) {
+      // Pelanggan sedang isolir: jangan push profil baru (akan membuka isolir saat reconnect).
+      // Cukup DB; "Aktifkan" nanti memasang profil sesuai paket baru.
+      // profileAktif() memakai profileMikrotikUser lebih dulu, jadi profil asli ikut diganti ke paket baru
+      $um->update(['profileMikrotikUser' => $paketBaru->kode]);
+      $mikrotikStatus = 'isolir';
+    } elseif ($um->idMikrotik && $um->namaMikrotikUser) {
       try {
         $hasil = app(MikrotikService::class)->setPppoeProfile((int) $um->idMikrotik, $um->namaMikrotikUser, $paketBaru->kode);
         $mikrotikStatus = !empty($hasil['success']) ? 'ok' : 'gagal';
@@ -181,6 +204,10 @@ class TagihanService
 
     if ($rencana !== null) {
       $dampak = $rp($totalLama) . ' → ' . $rp($rencana['total']);
+      if ($rencana['lunasKarenaCicilan']) {
+        $dampak .= ' (lunas otomatis, cicilan sudah menutup total baru'
+          . ($kelebihan > 0 ? '; kelebihan bayar ' . $rp($kelebihan) : '') . ')';
+      }
     } elseif ($berjalan) {
       $dampak = 'sudah lunas, tidak diubah (berlaku mulai ' . $bulanNama[now()->addMonthNoOverflow()->month] . ')';
     } else {
@@ -203,7 +230,7 @@ class TagihanService
         'totalBelum' => $totalBelum,
         'bulanTunggakan' => $lama->map(fn($t) => $bulanPendek[(int) $t->bulan])->implode(', '),
         'mikrotikStatus' => $mikrotikStatus,
-        'petugas' => $petugas,
+        'petugas' => $petugasTelegram,
         'waktu' => now()->format('d/m/Y H:i'),
       ]));
     }
@@ -211,6 +238,7 @@ class TagihanService
     $pesanMikrotik = match ($mikrotikStatus) {
       'ok' => 'profil MikroTik terpasang',
       'gagal' => 'GAGAL push profil MikroTik, perlu sync ulang',
+      'isolir' => 'MikroTik dilewati karena pelanggan sedang isolir',
       default => 'MikroTik dilewati (tidak ada data PPPoE)',
     };
 
@@ -232,27 +260,30 @@ class TagihanService
     try {
       $id = decrypt($encryptedId);
 
-      $tagihan = $this->repository->find($id);
-      if (!$tagihan) {
-        return $this->errorResponse('Tagihan tidak ditemukan atau sudah dihapus');
-      }
+      return DB::transaction(function () use ($id) {
+        // Kunci baris agar pembayaran yang masuk bersamaan tidak lolos dari pengecekan
+        $tagihan = $this->repository->findByIdWithLock($id);
+        if (!$tagihan) {
+          return $this->errorResponse('Tagihan tidak ditemukan atau sudah dihapus');
+        }
 
-      // Lindungi riwayat keuangan: tagihan yang sudah ada uang masuk tidak boleh dihapus
-      // (transaksi ikut terhapus karena FK cascade). Batalkan pembayarannya dulu.
-      $adaUangMasuk = (float)($tagihan->terbayar ?? 0) > 0
-        || ($tagihan->statusBayar == 1 && (float)$tagihan->total > 0)
-        || Lamtim_transaksi::where('idTagihan', $id)->where('total', '>', 0)->exists();
-      if ($adaUangMasuk) {
-        return $this->errorResponse('Tagihan ini sudah memiliki pembayaran. Batalkan pembayarannya terlebih dahulu sebelum menghapus.');
-      }
+        // Lindungi riwayat keuangan: tagihan yang sudah ada uang masuk tidak boleh dihapus
+        // (transaksi ikut terhapus karena FK cascade). Batalkan pembayarannya dulu.
+        // withTrashed: transaksi yang sudah dibatalkan tetap jejak audit yang harus dijaga.
+        $adaUangMasuk = (float)($tagihan->terbayar ?? 0) > 0
+          || ($tagihan->statusBayar == 1 && (float)$tagihan->total > 0)
+          || Lamtim_transaksi::where('idTagihan', $id)->where('total', '>', 0)->exists();
+        if ($adaUangMasuk) {
+          return $this->errorResponse('Tagihan ini sudah memiliki pembayaran. Batalkan pembayarannya terlebih dahulu sebelum menghapus.');
+        }
+        if (Lamtim_transaksi::onlyTrashed()->where('idTagihan', $id)->where('total', '>', 0)->exists()) {
+          return $this->errorResponse('Tagihan ini punya riwayat pembayaran yang dibatalkan dan disimpan sebagai jejak audit, jadi tidak bisa dihapus.');
+        }
 
-      $deleted = $this->repository->deleteById($id);
-
-      if ($deleted) {
-        return $this->successResponse(null, 'Tagihan berhasil dihapus');
-      } else {
-        return $this->errorResponse('Tagihan tidak ditemukan atau sudah dihapus');
-      }
+        return $this->repository->deleteById($id)
+          ? $this->successResponse(null, 'Tagihan berhasil dihapus')
+          : $this->errorResponse('Tagihan tidak ditemukan atau sudah dihapus');
+      });
     } catch (\Exception $e) {
       Log::error('Gagal menghapus tagihan: ' . $e->getMessage());
       return $this->errorResponse('Gagal menghapus tagihan');
@@ -297,9 +328,18 @@ class TagihanService
     } catch (\Exception $e) {
       return $this->errorResponse('ID tagihan tidak valid');
     }
-    // Validasi input
-    if (empty($request->metode_bayar)) {
-      return $this->errorResponse('Metode bayar harus diisi');
+    // Validasi input. Metode mengikuti pilihan UI kasir; 'gratis' hanya dibuat sistem.
+    $validator = Validator::make($request->only(['metode_bayar', 'nominal_bayar', 'uang_diterima', 'keterangan']), [
+      'metode_bayar' => ['required', 'string', Rule::in(self::METODE_BAYAR_KASIR)],
+      'nominal_bayar' => 'nullable|integer|min:1',
+      'uang_diterima' => 'nullable|integer|min:1',
+      'keterangan' => 'nullable|string|max:255',
+    ], [
+      'metode_bayar.required' => 'Metode bayar harus diisi',
+      'metode_bayar.in' => 'Metode bayar tidak valid',
+    ]);
+    if ($validator->fails()) {
+      return $this->errorResponse($validator->errors()->first(), $validator->errors()->toArray());
     }
 
     try {
@@ -344,9 +384,9 @@ class TagihanService
           return max(0, (float)$b->total - (float)($b->terbayar ?? 0));
         });
 
-        $nominalDiterima = !empty($request->nominal_bayar)
-          ? (float)$request->nominal_bayar
-          : (!empty($request->uang_diterima) ? (float)$request->uang_diterima : $totalSemuaSisa);
+        $nominalDiterima = $request->filled('nominal_bayar')
+          ? (int)$request->nominal_bayar
+          : ($request->filled('uang_diterima') ? (int)$request->uang_diterima : $totalSemuaSisa);
 
         if ($nominalDiterima <= 0) {
           DB::rollBack();
@@ -457,9 +497,9 @@ class TagihanService
       }
 
       // Tentukan nominal yang disetor untuk tagihan ini
-      $uangDiterima = !empty($request->nominal_bayar)
-        ? (float)$request->nominal_bayar
-        : (!empty($request->uang_diterima) ? (float)$request->uang_diterima : $sisaSaatIni);
+      $uangDiterima = $request->filled('nominal_bayar')
+        ? (int)$request->nominal_bayar
+        : ($request->filled('uang_diterima') ? (int)$request->uang_diterima : $sisaSaatIni);
 
       if ($uangDiterima <= 0) {
         DB::rollBack();
@@ -556,15 +596,13 @@ class TagihanService
     } catch (\Exception $e) {
       return $this->errorResponse('ID tagihan tidak valid');
     }
-    // Cek apakah ada proses pembatalan yang sedang berlangsung
-    $lockKey = "cancel_payment_process_{$id}";
-    if (Cache::has($lockKey)) {
+    // Kunci atomik: cegah double process (2 menit timeout), dilepas di finally
+    $lock = Cache::lock("cancel_payment_process_{$id}", 120);
+    if (!$lock->get()) {
       return $this->errorResponse('Pembatalan pembayaran sedang diproses, silakan tunggu');
     }
 
     try {
-      // Set lock untuk mencegah double process (2 menit timeout)
-      Cache::put($lockKey, true, 120);
 
       // Mulai database transaction
       DB::beginTransaction();
@@ -574,15 +612,13 @@ class TagihanService
 
       if (!$tagihan) {
         DB::rollBack();
-        Cache::forget($lockKey);
         return $this->errorResponse('Tagihan tidak ditemukan');
       }
 
       // Tagihan gratis (total 0) tidak punya pembayaran untuk dibatalkan
-      $isGratis = strtolower((string)$tagihan->metode) === 'gratis' || (float)$tagihan->total <= 0;
+      $isGratis = (float)$tagihan->total <= 0;
       if ($isGratis) {
         DB::rollBack();
-        Cache::forget($lockKey);
         return $this->errorResponse('Tagihan gratis tidak memiliki pembayaran yang bisa dibatalkan');
       }
 
@@ -590,14 +626,12 @@ class TagihanService
       $adaPembayaran = $tagihan->statusBayar == 1 || (float)($tagihan->terbayar ?? 0) > 0;
       if (!$adaPembayaran) {
         DB::rollBack();
-        Cache::forget($lockKey);
         return $this->errorResponse('Tagihan ini belum memiliki pembayaran');
       }
 
       // Validasi user yang login
       if (!Auth::check()) {
         DB::rollBack();
-        Cache::forget($lockKey);
         return $this->errorResponse('User tidak terautentikasi');
       }
 
@@ -622,7 +656,6 @@ class TagihanService
 
       if (!$updateResult) {
         DB::rollBack();
-        Cache::forget($lockKey);
         return $this->errorResponse('Gagal mengupdate status tagihan');
       }
       $namaPelanggan = optional($tagihan->user)->name ?? 'Nama tidak diketahui';
@@ -635,7 +668,6 @@ class TagihanService
 
       // Commit transaction jika semua berhasil
       DB::commit();
-      Cache::forget($lockKey);
 
       // Refresh data tagihan setelah update
       $tagihan->refresh();
@@ -646,15 +678,15 @@ class TagihanService
       ], 'Pembayaran berhasil dibatalkan. Status tagihan dikembalikan ke belum lunas.');
     } catch (\Illuminate\Database\QueryException $e) {
       DB::rollBack();
-      Cache::forget($lockKey);
 
       return $this->handleDatabaseException($e, 'Gagal membatalkan pembayaran');
     } catch (\Exception $e) {
       DB::rollBack();
-      Cache::forget($lockKey);
 
       Log::error('Gagal membatalkan pembayaran: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
       return $this->errorResponse('Gagal membatalkan pembayaran. Silakan coba lagi atau hubungi admin.');
+    } finally {
+      $lock->release();
     }
   }
 
@@ -665,6 +697,11 @@ class TagihanService
    * Menghitung total tagihan termasuk pajak dan diskon.
    * Menyimpan tagihan ke database.
    */
+  public function pratinjauGenerate(): array
+  {
+    return $this->repository->pratinjauGenerate();
+  }
+
   public function generateTagihanBulanan()
   {
     try {

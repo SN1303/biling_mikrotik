@@ -25,6 +25,13 @@ class UserRepository
   {
     return User::find($id);
   }
+  /**
+   * Cari pelanggan saja (idRole 5); staf/admin tidak boleh terjangkau lewat ID pelanggan.
+   */
+  public function findPelanggan($id, array $with = [])
+  {
+    return User::with($with)->where('idRole', 5)->find($id);
+  }
   public function findPaket($id)
   {
     return Lamtim_paket::select('id', 'nama', 'kode')->find($id);
@@ -57,7 +64,7 @@ class UserRepository
   }
   public function update(array $data, string $id)
   {
-    $mikrotik = User::findOrFail($id);
+    $mikrotik = User::where('idRole', 5)->findOrFail($id);
     $mikrotik->update($data);
     return $mikrotik;
   }
@@ -80,7 +87,7 @@ class UserRepository
   }
   public function deleteById(int $id): bool
   {
-    $mikrotik = User::find($id);
+    $mikrotik = User::where('idRole', 5)->find($id);
 
     if (!$mikrotik) {
       return false;

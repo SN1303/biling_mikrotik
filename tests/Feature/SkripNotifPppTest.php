@@ -19,6 +19,7 @@ class SkripNotifPppTest extends TestCase
 
   public static array $profil = [];
   public static array $diset = [];
+  public static array $gagalId = [];
   private int $mt;
 
   protected function setUp(): void
@@ -28,6 +29,7 @@ class SkripNotifPppTest extends TestCase
     $this->withoutMiddleware(VerifyCsrfToken::class);
     config(['services.ppp_notif.secret' => str_repeat('a1', 16), 'services.ppp_notif.url' => 'http://billing.lan']);
     self::$diset = [];
+    self::$gagalId = [];
     self::$profil = [
       ['id' => '*1', 'name' => 'default', 'on-up' => ':log info "lama"', 'on-down' => ''],
       ['id' => '*2', 'name' => '10M', 'on-up' => '', 'on-down' => ''],
@@ -36,6 +38,9 @@ class SkripNotifPppTest extends TestCase
       public function profil(int $idMikrotik): array { return SkripNotifPppTest::$profil; }
       public function setSkripProfil(int $idMikrotik, string $id, string $onUp, string $onDown): void
       {
+        if (in_array($id, SkripNotifPppTest::$gagalId, true)) {
+          throw new \RuntimeException('router menolak');
+        }
         SkripNotifPppTest::$diset[] = compact('id', 'onUp', 'onDown');
       }
     });
@@ -79,6 +84,18 @@ class SkripNotifPppTest extends TestCase
     $this->assertStringContainsString('e=up', self::$diset[0]['onUp']);
     $this->assertStringContainsString(':log info "lama"', self::$diset[0]['onUp']);
     $this->assertStringContainsString('e=down', self::$diset[0]['onDown']);
+  }
+
+  public function test_pasang_lanjut_bila_satu_profil_gagal_dan_melaporkannya(): void
+  {
+    self::$gagalId = ['*1'];
+    $skrip = $this->skrip();
+    $this->assertSame(1, $skrip->pasang($this->mt));
+    $this->assertSame(['default'], $skrip->gagal);
+    $this->assertCount(1, self::$diset);
+
+    $this->masuk(1);
+    $this->postJson('/mikrotik/' . encrypt($this->mt) . '/notif/pasang')->assertStatus(207)->assertJsonFragment(['gagal' => ['default']]);
   }
 
   public function test_cabut_semua_profil(): void

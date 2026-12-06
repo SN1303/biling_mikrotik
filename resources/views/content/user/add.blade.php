@@ -326,7 +326,7 @@
           if (res.username && res.password) {
             $('#pppoe_username').val(res.username);
             $('#pppoe_password').val(res.password);
-            $('#pppoe-badge-info').removeClass('d-none').html('<i class="mdi mdi-check-decagram text-primary me-1"></i> Kredensial siap: <code>' + res.username + '</code>');
+            $('#pppoe-badge-info').removeClass('d-none').html('<i class="mdi mdi-check-decagram text-primary me-1"></i> Kredensial siap: <code>' + escHtml(res.username) + '</code>');
           }
         },
         error: function() {
@@ -350,7 +350,7 @@
       const portSisa = selectedOpt.data('sisa');
 
       if (portTotal) {
-        $('#odp-port-info').removeClass('d-none').html('Kapasitas: <strong>' + portTotal + ' Port</strong> | Tersisa: <span class="badge bg-label-success">' + portSisa + ' Port</span>');
+        $('#odp-port-info').removeClass('d-none').html('Kapasitas: <strong>' + escHtml(portTotal) + ' Port</strong> | Tersisa: <span class="badge bg-label-success">' + escHtml(portSisa) + ' Port</span>');
         $('#port_odp').attr('max', portTotal);
       } else {
         $('#odp-port-info').addClass('d-none');
@@ -398,7 +398,7 @@
       if (katId && paketGrouped[katId]) {
         paketGrouped[katId].forEach(function(item) {
           const formattedPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(item.price);
-          $paket.append('<option value="' + item.id + '" data-kode="' + item.kode + '" data-price="' + formattedPrice + '">' + item.nama + ' (' + formattedPrice + ')</option>');
+          $paket.append($(new Option(item.nama + ' (' + formattedPrice + ')', item.id)).attr({ 'data-kode': item.kode, 'data-price': formattedPrice }));
         });
         $paket.prop('disabled', false);
       } else {
@@ -412,7 +412,7 @@
       const kode = selected.data('kode');
       if (price) {
         $('#paket-price-card').removeClass('d-none');
-        $('#paket-preview-text').html('Profil MikroTik: <code>' + kode + '</code> | Biaya: <strong>' + price + '/bln</strong>');
+        $('#paket-preview-text').html('Profil MikroTik: <code>' + escHtml(kode) + '</code> | Biaya: <strong>' + escHtml(price) + '/bln</strong>');
       } else {
         $('#paket-price-card').addClass('d-none');
       }
@@ -427,6 +427,9 @@
       $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span> Menyimpan & Provisioning PPPoE...');
 
       const formData = new FormData(this);
+
+      $('#form-add-user .field-error').remove();
+      $('#form-add-user .is-invalid').removeClass('is-invalid');
 
       $.ajax({
         url: "{{ route('user.store') }}",
@@ -476,9 +479,24 @@
           if (xhr.responseJSON) {
             if (xhr.responseJSON.errors) {
               const errList = Object.values(xhr.responseJSON.errors).flat();
-              errorMsg = errList.join('<br>');
+              errorMsg = errList.map(escHtml).join('<br>');
+
+              let $firstInvalid = null;
+              Object.entries(xhr.responseJSON.errors).forEach(function([field, msgs]) {
+                const $el = $('#form-add-user').find('[name="' + field + '"]').first();
+                if (!$el.length) return;
+                $el.addClass('is-invalid');
+                const $wrap = $el.closest('.input-group, .form-floating');
+                const $fb = $('<div class="invalid-feedback d-block field-error"></div>').text([].concat(msgs).join(' '));
+                ($wrap.length ? $wrap : $el).last().after($fb);
+                if (!$firstInvalid) $firstInvalid = $el;
+              });
+              if ($firstInvalid) {
+                $firstInvalid[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                $firstInvalid.trigger('focus');
+              }
             } else if (xhr.responseJSON.message) {
-              errorMsg = xhr.responseJSON.message;
+              errorMsg = escHtml(xhr.responseJSON.message);
             }
           }
 
@@ -527,10 +545,8 @@
         <div class="card mb-4 shadow-sm border">
           <div class="card-header bg-transparent pb-3 border-bottom d-flex align-items-center justify-content-between">
             <h5 class="card-title mb-0 d-flex align-items-center gap-2 fs-6">
-              <span class="step-badge bg-label-primary text-primary">1</span>
               <span>Identitas & Kontak Pelanggan</span>
             </h5>
-            <span class="badge bg-label-info">Data Utama</span>
           </div>
 
           <div class="card-body pt-4">
@@ -547,7 +563,7 @@
               <!-- Nomor WA -->
               <div class="col-md-6">
                 <div class="form-floating form-floating-outline">
-                  <input type="text" id="wa" name="wa" class="form-control" autocomplete="off" placeholder="Contoh: 08123456789" required />
+                  <input type="text" inputmode="tel" id="wa" name="wa" class="form-control" autocomplete="off" placeholder="Contoh: 08123456789" required />
                   <label for="wa"><i class="mdi mdi-whatsapp me-1"></i> Nomor WhatsApp Pelanggan <span class="text-danger">*</span></label>
                 </div>
                 <small class="text-muted">Untuk notifikasi tagihan billing & info jaringan</small>
@@ -624,10 +640,8 @@
         <div class="card mb-4 shadow-sm border">
           <div class="card-header bg-transparent pb-3 border-bottom d-flex align-items-center justify-content-between">
             <h5 class="card-title mb-0 d-flex align-items-center gap-2 fs-6">
-              <span class="step-badge bg-label-info text-info">2</span>
               <span>Jaringan Distribusi & Titik ODP</span>
             </h5>
-            <span class="badge bg-label-primary">Infrastruktur</span>
           </div>
 
           <div class="card-body pt-4">
@@ -693,10 +707,9 @@
         <div class="card mb-4 shadow-sm border">
           <div class="card-header bg-transparent pb-3 border-bottom d-flex align-items-center justify-content-between">
             <h5 class="card-title mb-0 d-flex align-items-center gap-2 fs-6">
-              <span class="step-badge bg-label-warning text-warning">3</span>
               <span>Pemetaan Lokasi & Koordinat Presisi</span>
             </h5>
-            <span class="badge bg-label-success">Auto-Extract</span>
+            <span class="badge bg-label-success">Isi dari link Google Maps</span>
           </div>
 
           <div class="card-body pt-4">
@@ -722,14 +735,14 @@
               <!-- Lat & Long Inputs -->
               <div class="col-md-6">
                 <div class="form-floating form-floating-outline">
-                  <input type="text" id="latitude" name="latitude" class="form-control font-monospace" placeholder="-5.123456" />
+                  <input type="text" inputmode="decimal" id="latitude" name="latitude" class="form-control font-monospace" placeholder="-5.123456" />
                   <label for="latitude"><i class="mdi mdi-latitude me-1"></i> Latitude</label>
                 </div>
               </div>
 
               <div class="col-md-6">
                 <div class="form-floating form-floating-outline">
-                  <input type="text" id="longitude" name="longitude" class="form-control font-monospace" placeholder="105.123456" />
+                  <input type="text" inputmode="decimal" id="longitude" name="longitude" class="form-control font-monospace" placeholder="105.123456" />
                   <label for="longitude"><i class="mdi mdi-longitude me-1"></i> Longitude</label>
                 </div>
               </div>
@@ -815,10 +828,8 @@
         <div class="card mb-4 shadow-sm border">
           <div class="card-header bg-transparent pb-3 border-bottom d-flex align-items-center justify-content-between">
             <h5 class="card-title mb-0 d-flex align-items-center gap-2 fs-6">
-              <span class="step-badge bg-label-success text-success">4</span>
               <span>Paket & Billing</span>
             </h5>
-            <span class="badge bg-label-info">Berlangganan</span>
           </div>
 
           <div class="card-body pt-4">
@@ -932,7 +943,6 @@
         <div class="card mb-4 shadow-sm border">
           <div class="card-header bg-transparent pb-3 border-bottom d-flex align-items-center justify-content-between">
             <h5 class="card-title mb-0 d-flex align-items-center gap-2 fs-6">
-              <span class="step-badge bg-label-dark text-body">5</span>
               <span>ONT / Modem</span>
             </h5>
             <span class="badge bg-label-secondary">Opsional</span>

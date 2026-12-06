@@ -101,7 +101,7 @@
           details: {
             display: $.fn.dataTable.Responsive.display.modal({
               header: function (e) {
-                return "Details of "+e.data().nama;
+                return "Rincian " + escSekali(e.data().nama);
               }
             }),
             type: "column",
@@ -186,7 +186,7 @@
             },
             success: function (response) {
               // TOASTR SUCCESS
-              toastr.options = {
+              toastr.options = { escapeHtml: true,
                 closeButton: true,
                 progressBar: true,
                 positionClass: "toast-top-right",
@@ -196,9 +196,9 @@
 
               table.ajax.reload(null, false); // false untuk tidak reset ke halaman pertama
             },
-            error: function () {
+            error: function (xhr) {
               // TOASTR ERROR
-              toastr.options = {
+              toastr.options = { escapeHtml: true,
                 closeButton: true,
                 progressBar: true,
                 positionClass: "toast-top-right",

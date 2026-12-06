@@ -3,7 +3,7 @@
 @section('title', 'Tagihan Aktif (Belum Lunas)')
 
 @section('vendor-script')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js" integrity="sha384-Uz1UHyakAAz121kPY0Nx6ZGzYeUTy9zAtcpdwVmFCEwiTGPA2K6zSGgkKJEQfMhK" crossorigin="anonymous"></script>
 @endsection
 
 @section('page-style')
@@ -29,7 +29,7 @@
 
   /* Modal Kasir POS Custom Styling */
   .btn-quick-cash {
-    font-size: 0.72rem !important;
+    font-size: 0.75rem !important;
     font-weight: 600 !important;
     padding: 2px 8px !important;
     border-radius: 6px !important;
@@ -75,6 +75,18 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
   }
+
+  // Yajra sudah meng-escape kolom non-raw (user_nama, user_wa, noTagihan, dst.).
+  // unesc() mengembalikan teks asli (decode entity hasil e() Laravel),
+  // escDec() = decode lalu escape sekali -> tidak terjadi double-escape (&amp;amp;).
+  function unesc(value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
+      .replace(/&amp;/g, '&');
+  }
+  function escDec(value) { return esc(unesc(value)); }
 
   // Token unik per sesi kasir untuk mencegah pembayaran ganda
   let currentPaymentToken = null;
@@ -125,9 +137,9 @@
           name: 'user_nama',
           className: 'align-middle p-2 p-md-3 col-mobile-card',
           render: function(data, type, row) {
-            const wa = row.user_wa ? esc(row.user_wa) : row.user_wa;
-            data = esc(data);
-            const noTagihanSafe = esc(row.noTagihan);
+            const wa = row.user_wa ? escDec(row.user_wa) : row.user_wa;
+            data = escDec(data);
+            const noTagihanSafe = escDec(row.noTagihan);
             const paketSafe = esc(row.paket_nama);
             const waButton = wa && wa !== '-'
               ? `<a href="javascript:void(0)" class="btn-wa-direct badge bg-success-subtle text-success border border-success-subtle text-decoration-none" data-id="${row.id}" title="Kirim Pesan WhatsApp"><i class="mdi mdi-whatsapp me-1"></i>${wa}</a>`
@@ -136,7 +148,7 @@
             const sisaNominal = (row.sisa !== undefined && row.sisa !== null) ? row.sisa : row.total;
             const totalFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(sisaNominal || 0);
             const cicilBadgeMobile = row.terbayar > 0
-              ? `<span class="badge bg-warning-subtle text-warning border border-warning-subtle d-block mt-1" style="font-size: 0.65rem;"><i class="mdi mdi-clock-check-outline me-1"></i>Cicil Rp ${new Intl.NumberFormat('id-ID').format(row.terbayar)}</span>`
+              ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-block mt-1" style="font-size: 0.75rem;"><i class="mdi mdi-clock-check-outline me-1"></i>Cicil Rp ${new Intl.NumberFormat('id-ID').format(row.terbayar)}</span>`
               : '';
             const namaBulanStr = namaBulan[row.bulan] || row.bulan;
             const periodeText = `${namaBulanStr} ${row.tahun}`;
@@ -147,23 +159,23 @@
             if (row.tglJatuhTempo) {
               if (days !== null && days !== undefined) {
                 if (days < 0) {
-                  dueBadgeMobile = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold" style="font-size: 0.68rem;"><i class="mdi mdi-alert-circle me-1"></i>Lewat ${Math.abs(days)} hr</span>`;
+                  dueBadgeMobile = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold" style="font-size: 0.75rem;"><i class="mdi mdi-alert-circle me-1"></i>Lewat ${Math.abs(days)} hr</span>`;
                 } else if (days === 0) {
-                  dueBadgeMobile = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle fw-bold" style="font-size: 0.68rem;"><i class="mdi mdi-clock-alert me-1"></i>Hari Ini!</span>`;
+                  dueBadgeMobile = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-bold" style="font-size: 0.75rem;"><i class="mdi mdi-clock-alert me-1"></i>Hari Ini!</span>`;
                 } else if (days <= 3) {
-                  dueBadgeMobile = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 0.68rem;"><i class="mdi mdi-clock-outline me-1"></i>Sisa ${days} hr</span>`;
+                  dueBadgeMobile = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.75rem;"><i class="mdi mdi-clock-outline me-1"></i>Sisa ${days} hr</span>`;
                 } else {
-                  dueBadgeMobile = `<span class="badge bg-light text-secondary border" style="font-size: 0.68rem;">Sisa ${days} hr</span>`;
+                  dueBadgeMobile = `<span class="badge bg-light text-secondary border" style="font-size: 0.75rem;">Sisa ${days} hr</span>`;
                 }
               } else {
-                dueBadgeMobile = `<span class="badge bg-light text-muted" style="font-size: 0.68rem;">${row.tglJatuhTempo}</span>`;
+                dueBadgeMobile = `<span class="badge bg-light text-muted" style="font-size: 0.75rem;">${esc(moment(row.tglJatuhTempo).isValid() ? moment(row.tglJatuhTempo).format('DD/MM/YYYY') : row.tglJatuhTempo)}</span>`;
               }
             }
 
             let deleteBtnMobile = '';
             @if(auth()->user()->hasRole(1, 2))
             deleteBtnMobile = `
-              <button type="button" class="btn btn-sm btn-outline-danger btn-delete px-2 py-2" data-id="${row.id}" title="Hapus Tagihan" style="border-radius: 8px;">
+              <button type="button" class="btn btn-sm btn-outline-danger btn-delete px-2 py-2 d-inline-flex align-items-center justify-content-center" data-id="${row.id}" data-nama="${escDec(row.user_nama)}" data-periode="${namaBulan[row.bulan] || row.bulan} ${row.tahun}" data-nominal="${(row.sisa !== undefined && row.sisa !== null) ? row.sisa : row.total}" title="Hapus Tagihan" style="border-radius: 8px; min-width: 38px; min-height: 38px;">
                 <i class="mdi mdi-trash-can-outline fs-6"></i>
               </button>
             `;
@@ -174,7 +186,7 @@
               <div class="d-none d-md-block">
                 <div class="fw-bold text-dark fs-6 mb-1">${data || 'Tanpa Nama'}</div>
                 <div class="d-flex align-items-center flex-wrap gap-1">
-                  <span class="badge bg-label-secondary font-monospace" style="font-size: 0.7rem;">${noTagihanSafe}</span>
+                  <span class="badge bg-label-secondary font-monospace" style="font-size: 0.75rem;">${noTagihanSafe}</span>
                   ${waButton}
                 </div>
               </div>
@@ -187,7 +199,7 @@
                     <div class="fw-bold text-dark fs-6 text-truncate mb-0">
                       ${data || 'Tanpa Nama'}
                     </div>
-                    <small class="text-muted d-block" style="font-size: 0.7rem;">
+                    <small class="text-muted d-block" style="font-size: 0.75rem;">
                       <i class="mdi mdi-receipt-text-outline me-1"></i>${noTagihanSafe || '-'}
                     </small>
                   </div>
@@ -199,11 +211,11 @@
                 </div>
 
                 <!-- Baris 2: Paket, Periode & WA Pelanggan -->
-                <div class="d-flex align-items-center justify-content-between gap-1 py-1 px-2 my-2 bg-light rounded-2 border" style="font-size: 0.72rem;">
+                <div class="d-flex align-items-center justify-content-between gap-1 py-1 px-2 my-2 bg-light rounded-2 border" style="font-size: 0.75rem;">
                   <div class="text-truncate">
                     <i class="mdi mdi-speedometer me-1 text-primary"></i>
                     <span class="fw-semibold text-dark">${paketSafe || 'Paket Internet'}</span>
-                    <span class="text-muted">(${periodeText})</span>
+                    <span class="text-muted">(${esc(periodeText)})</span>
                   </div>
                   <div>
                     ${wa && wa !== '-' ? `<a href="https://wa.me/${String(wa).replace(/[^0-9]/g, '').replace(/^0/, '62')}" target="_blank" class="text-success fw-semibold text-decoration-none"><i class="mdi mdi-whatsapp me-1"></i>${wa}</a>` : '<span class="text-muted">No WA (-)</span>'}
@@ -247,7 +259,7 @@
                 </span>
                 <div class="small text-muted d-flex align-items-center gap-1">
                   <i class="mdi mdi-calendar-month-outline text-secondary"></i>
-                  <span>${periodeText}</span>
+                  <span>${esc(periodeText)}</span>
                 </div>
               </div>
             `;
@@ -262,11 +274,11 @@
             const sisaFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(sisaNominal);
             let detailSub = '';
             if (row.terbayar > 0) {
-              detailSub = `<small class="text-warning fw-semibold d-block" style="font-size: 0.72rem;"><i class="mdi mdi-clock-check-outline me-1"></i>Dicicil Rp ${new Intl.NumberFormat('id-ID').format(row.terbayar)}</small>`;
+              detailSub = `<small class="text-warning-emphasis fw-semibold d-block" style="font-size: 0.75rem;"><i class="mdi mdi-clock-check-outline me-1"></i>Dicicil Rp ${new Intl.NumberFormat('id-ID').format(row.terbayar)}</small>`;
             } else if (row.diskon > 0) {
-              detailSub = `<small class="text-success d-block" style="font-size: 0.72rem;"><i class="mdi mdi-tag-outline me-1"></i>Hemat Rp ${new Intl.NumberFormat('id-ID').format(row.diskon)}</small>`;
+              detailSub = `<small class="text-success d-block" style="font-size: 0.75rem;"><i class="mdi mdi-tag-outline me-1"></i>Diskon Rp ${new Intl.NumberFormat('id-ID').format(row.diskon)}</small>`;
             } else if (row.ppn > 0) {
-              detailSub = `<small class="text-muted d-block" style="font-size: 0.72rem;">Termasuk PPN</small>`;
+              detailSub = `<small class="text-muted d-block" style="font-size: 0.75rem;">Termasuk PPN</small>`;
             }
             return `
               <div>
@@ -288,19 +300,19 @@
 
             if (days !== null && days !== undefined) {
               if (days < 0) {
-                badge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1 mt-1" style="font-size: 0.7rem;"><i class="mdi mdi-alert-circle"></i> Lewat ${Math.abs(days)} hari</span>`;
+                badge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1 mt-1" style="font-size: 0.75rem;"><i class="mdi mdi-alert-circle"></i> Lewat ${Math.abs(days)} hari</span>`;
               } else if (days === 0) {
-                badge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle d-inline-flex align-items-center gap-1 mt-1" style="font-size: 0.7rem;"><i class="mdi mdi-clock-alert"></i> Hari Ini!</span>`;
+                badge = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 mt-1" style="font-size: 0.75rem;"><i class="mdi mdi-clock-alert"></i> Hari Ini!</span>`;
               } else if (days <= 3) {
-                badge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle d-inline-flex align-items-center gap-1 mt-1" style="font-size: 0.7rem;"><i class="mdi mdi-clock-outline"></i> Sisa ${days} hari</span>`;
+                badge = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 mt-1" style="font-size: 0.75rem;"><i class="mdi mdi-clock-outline"></i> Sisa ${days} hari</span>`;
               } else {
-                badge = `<span class="badge bg-light text-secondary border d-inline-flex align-items-center gap-1 mt-1" style="font-size: 0.7rem;"><i class="mdi mdi-calendar-check"></i> Sisa ${days} hari</span>`;
+                badge = `<span class="badge bg-light text-secondary border d-inline-flex align-items-center gap-1 mt-1" style="font-size: 0.75rem;"><i class="mdi mdi-calendar-check"></i> Sisa ${days} hari</span>`;
               }
             }
 
             return `
               <div>
-                <div class="small fw-semibold text-dark">${data}</div>
+                <div class="small fw-semibold text-dark">${esc(data)}</div>
                 ${badge}
               </div>
             `;
@@ -318,7 +330,7 @@
             deleteBtn = `
               <li><hr class="dropdown-divider my-1"></li>
               <li>
-                <a class="dropdown-item btn-delete text-danger py-1" href="javascript:void(0);" data-id="${data}">
+                <a class="dropdown-item btn-delete text-danger py-1" href="javascript:void(0);" data-id="${data}" data-nama="${escDec(row.user_nama)}" data-periode="${namaBulan[row.bulan] || row.bulan} ${row.tahun}" data-nominal="${(row.sisa !== undefined && row.sisa !== null) ? row.sisa : row.total}">
                   <i class="mdi mdi-trash-can-outline me-2"></i> Hapus Tagihan
                 </a>
               </li>
@@ -328,13 +340,13 @@
             const hasCicilan = parseFloat(row.terbayar || 0) > 0;
             const strukBtnDesktop = hasCicilan ? `
               <!-- Tombol Preview Struk Cicilan -->
-              <button type="button" class="btn btn-sm btn-outline-primary btn-lihat-struk d-inline-flex align-items-center p-1" data-id="${data}" title="Lihat Struk / Bukti Cicilan">
+              <button type="button" class="btn btn-sm btn-outline-primary btn-lihat-struk d-inline-flex align-items-center justify-content-center p-1" style="min-width: 38px; min-height: 38px;" data-id="${data}" title="Lihat Struk / Bukti Cicilan">
                 <i class="mdi mdi-printer fs-6"></i>
               </button>
             ` : '';
 
             return `
-              <div class="d-inline-flex align-items-center gap-1">
+              <div class="d-flex justify-content-center align-items-center gap-2">
                 <!-- Tombol Bayar Langsung -->
                 <button type="button" class="btn btn-sm btn-success btn-bayar d-inline-flex align-items-center gap-1 shadow-xs px-2 py-1" data-id="${data}" title="Bayar Sekarang">
                   <i class="mdi mdi-cash-check"></i>
@@ -344,7 +356,7 @@
                 ${strukBtnDesktop}
 
                 <!-- Tombol WhatsApp -->
-                <button type="button" class="btn btn-sm btn-outline-success btn-wa-direct d-inline-flex align-items-center p-1" data-id="${data}" title="Kirim Pengingat WhatsApp">
+                <button type="button" class="btn btn-sm btn-outline-success btn-wa-direct d-inline-flex align-items-center justify-content-center p-1" style="min-width: 38px; min-height: 38px;" data-id="${data}" title="Kirim Pengingat WhatsApp">
                   <i class="mdi mdi-whatsapp fs-6"></i>
                 </button>
 
@@ -743,7 +755,7 @@
         const bayarFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(received);
 
         $('#cash-change-display').text('- ' + kurangFmt).removeClass('text-success').addClass('text-danger');
-        $('#cash-change-status').html('<span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-0.5"><i class="mdi mdi-clock-outline me-1"></i>Cicilan Bertahap</span>');
+        $('#cash-change-status').html('<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-0.5"><i class="mdi mdi-clock-outline me-1"></i>Cicilan Bertahap</span>');
 
         $('#cash-cicilan-sisa-badge').text('Sisa: ' + kurangFmt);
         $('#cash-cicilan-alert').slideDown(150);
@@ -861,7 +873,7 @@
               const isBayarSemua = (resData.mode === 'bayar_semua');
 
               let titleHtml = 'Pembayaran Berhasil!';
-              let badgeHtml = `<span class="badge bg-success">Status: LUNAS (${metodeBayar.toUpperCase()})</span>`;
+              let badgeHtml = `<span class="badge bg-success">Status: LUNAS (${esc(metodeBayar.toUpperCase())})</span>`;
               let amountHtml = $('#modal-total-display').text();
 
               if (isCicilan) {
@@ -870,7 +882,7 @@
                 const sisaFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(resData.sisa || 0);
                 amountHtml = `<span class="text-warning">${nominalBayarFmt}</span>`;
                 badgeHtml = `
-                  <span class="badge bg-warning text-dark mb-1">Status: CICILAN (${metodeBayar.toUpperCase()})</span>
+                  <span class="badge bg-warning text-dark mb-1">Status: CICILAN (${esc(metodeBayar.toUpperCase())})</span>
                   <div class="small text-danger fw-bold mt-1">Sisa Tagihan: ${sisaFmt}</div>
                 `;
               } else if (isBayarSemua) {
@@ -879,7 +891,7 @@
                 amountHtml = `<span class="text-success">${totalBayarFmt}</span>`;
                 const stText = resData.is_lunas ? 'LUNAS SEMUA' : 'SEBAGIAN LUNAS';
                 badgeHtml = `
-                  <span class="badge bg-success mb-1">Status: ${stText} (${metodeBayar.toUpperCase()})</span>
+                  <span class="badge bg-success mb-1">Status: ${stText} (${esc(metodeBayar.toUpperCase())})</span>
                   <div class="small text-muted mt-1">${resData.tagihan_lunas_count || 0} Periode Tagihan Dilunasi</div>
                 `;
               }
@@ -950,17 +962,11 @@
     // Delete Tagihan Event
     $(document).on('click', '.btn-delete', function() {
       const id = $(this).attr('data-id');
+      const nama = $(this).data('nama');
+      const periode = $(this).data('periode');
+      const nominal = 'Rp ' + new Intl.NumberFormat('id-ID').format($(this).data('nominal') || 0);
 
-      Swal.fire({
-        title: "Hapus Tagihan Ini?",
-        text: "Data tagihan akan dihapus permanen dari sistem!",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonColor: "#d33",
-        cancelButtonColor: "#6c757d",
-        confirmButtonText: "Ya, Hapus!",
-        cancelButtonText: "Batal"
-      }).then((result) => {
+      konfirmasiHapus('Hapus tagihan ini?', `Hapus tagihan ${nama} periode ${periode} sebesar ${nominal}? Data tidak bisa dikembalikan.`).then((result) => {
         if (result.isConfirmed) {
           if (window.GlobalLoading) {
             GlobalLoading.show('Menghapus data tagihan...');
@@ -1012,7 +1018,7 @@
       Swal.fire({
         icon: 'warning',
         title: 'No WhatsApp Belum Terdaftar',
-        text: `Pelanggan ${row.user_nama} belum memiliki nomor WhatsApp di sistem.`
+        text: `Pelanggan ${unesc(row.user_nama)} belum memiliki nomor WhatsApp di sistem.`
       });
       return;
     }
@@ -1034,7 +1040,7 @@
       } else if (row.due_diff_days === 0) {
         statusNote = `⏰ *Pemberitahuan:* Hari ini adalah *TANGGAL JATUH TEMPO* pembayaran Anda. Mohon segera melakukan pembayaran.`;
       } else {
-        statusNote = `Jatuh tempo pada *${row.tglJatuhTempo}* (tersisa ${row.due_diff_days} hari).`;
+        statusNote = `Jatuh tempo pada *${unesc(row.tglJatuhTempo)}* (tersisa ${row.due_diff_days} hari).`;
       }
     }
 
@@ -1045,13 +1051,13 @@
         `⏳ *Sisa Tagihan:* *${sisaFmt}*\n`;
     }
 
-    const message = `Halo Kak *${row.user_nama}*,\n\n` +
+    const message = `Halo Kak *${unesc(row.user_nama)}*,\n\n` +
       `Berikut adalah rincian tagihan internet *KNS NET* Anda:\n\n` +
-      `📄 *No. Invoice:* ${row.noTagihan}\n` +
+      `📄 *No. Invoice:* ${unesc(row.noTagihan)}\n` +
       `📦 *Paket:* ${row.paket_nama || 'Internet Reguler'}\n` +
       `📅 *Periode:* ${periodeStr}\n` +
       nominalBlock +
-      `⏰ *Jatuh Tempo:* ${row.tglJatuhTempo || '-'}\n\n` +
+      `⏰ *Jatuh Tempo:* ${unesc(row.tglJatuhTempo) || "-"}\n\n` +
       `${statusNote}\n\n` +
       `Pembayaran dapat dititipkan langsung ke Petugas/Kolektor Lapangan resmi KNS, atau via transfer bank/QRIS.\n` +
       `_Abaikan pesan ini apabila Anda telah melakukan pembayaran. Terima kasih atas kepercayaan Anda menggunakan layanan KNS NET!_ 🙏`;
@@ -1080,7 +1086,7 @@
     const bulanNama = namaBulan[bill.bulan] || bill.bulan;
     const periodeStr = `${bulanNama} ${bill.tahun}`;
     const metodeStr = (metode || 'Tunai').toUpperCase();
-    const waktuStr = (typeof moment !== 'undefined') ? moment().format('DD-MM-YYYY HH:mm') : new Date().toLocaleString('id-ID');
+    const waktuStr = (typeof moment !== 'undefined') ? moment().format('DD/MM/YYYY HH:mm') : new Date().toLocaleString('id-ID');
 
     let message = '';
 
@@ -1165,7 +1171,8 @@
       return;
     }
 
-    currentBillData = row;
+    // Kolom teks dari Yajra sudah di-escape server: kembalikan ke teks asli untuk pesan WA/struk
+    currentBillData = {...row, user_nama: unesc(row.user_nama), noTagihan: unesc(row.noTagihan), prosesNama: unesc(row.prosesNama)};
     const bulanNama = namaBulan[row.bulan] || row.bulan;
     const periodeStr = `${bulanNama} ${row.tahun}`;
     const hargaFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(row.harga || 0);
@@ -1183,13 +1190,13 @@
       tglBayarStr = moment(row.tglBayar).format('DD/MM/YYYY HH:mm');
     }
 
-    $('#struk-noTagihan').text(row.noTagihan || '-');
-    $('#struk-namaPelanggan').text(row.user_nama || '-');
+    $('#struk-noTagihan').text(unesc(row.noTagihan) || "-");
+    $('#struk-namaPelanggan').text(unesc(row.user_nama) || "-");
     $('#struk-paket').text(row.paket_nama || 'Paket Internet');
     $('#struk-periode').text(periodeStr);
     $('#struk-tglBayar').text(tglBayarStr);
-    $('#struk-metode').text((row.metode || 'Tunai').toUpperCase());
-    $('#struk-kasir').text(row.prosesNama || '-');
+    $('#struk-metode').text(unesc(row.metode || "Tunai").toUpperCase());
+    $('#struk-kasir').text(unesc(row.prosesNama) || "-");
 
     const $stamp = $('#struk-stamp');
     $stamp.removeClass('receipt-stamp-paid receipt-stamp-cicilan receipt-stamp-gratis');
@@ -1232,16 +1239,16 @@
       trxList.forEach((t, idx) => {
         let tglStr = t.tglBayar || '-';
         if (t.tglBayar && moment(t.tglBayar).isValid()) {
-          tglStr = moment(t.tglBayar).format('DD/MM/YY HH:mm');
+          tglStr = moment(t.tglBayar).format('DD/MM/YYYY HH:mm');
         }
         const nomFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(t.total || 0);
         listHtml += `
           <div class="d-flex align-items-center justify-content-between py-1 ${idx > 0 ? 'border-top border-light' : ''}">
             <div>
-              <span class="badge bg-secondary-subtle text-dark me-1 fw-bold" style="font-size: 0.65rem;">#${idx + 1}</span>
-              <span class="text-muted">${tglStr}</span>
-              <span class="badge bg-white text-secondary border ms-1" style="font-size: 0.65rem;">${(t.metode || 'Tunai').toUpperCase()}</span>
-              ${t.prosesNama ? `<span class="text-muted ms-1" style="font-size: 0.68rem;">(${esc(t.prosesNama)})</span>` : ''}
+              <span class="badge bg-secondary-subtle text-dark me-1 fw-bold" style="font-size: 0.75rem;">#${idx + 1}</span>
+              <span class="text-muted">${esc(tglStr)}</span>
+              <span class="badge bg-white text-secondary border ms-1" style="font-size: 0.75rem;">${esc((t.metode || "Tunai").toUpperCase())}</span>
+              ${t.prosesNama ? `<span class="text-muted ms-1" style="font-size: 0.75rem;">(${escDec(t.prosesNama)})</span>` : ''}
             </div>
             <div class="fw-bold text-warning">${nomFmt}</div>
           </div>
@@ -1292,7 +1299,7 @@
           <h5 class="fw-bold mb-0 text-dark">
             <i class="mdi mdi-receipt-text-outline text-primary me-1"></i>Tagihan Aktif
           </h5>
-          <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-0.5 rounded-pill" style="font-size: 0.7rem;">Belum Lunas</span>
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-0.5 rounded-pill" style="font-size: 0.75rem;">Belum Lunas</span>
         </div>
         <p class="text-muted small mb-0 mt-0.5" style="font-size: 0.75rem;">Monitoring dan kasir penagihan tagihan pelanggan yang belum terbayar</p>
       </div>
@@ -1300,7 +1307,7 @@
       <!-- Right: Filters & Action -->
       <div class="d-flex flex-wrap align-items-center gap-2">
         <div class="d-flex align-items-center gap-1 bg-light rounded-3 p-1 border">
-          <span class="text-muted small px-1 fw-semibold" style="font-size: 0.72rem;"><i class="mdi mdi-filter-variant me-sm-1 text-primary" aria-hidden="true"></i><span class="d-none d-sm-inline">Periode:</span></span>
+          <span class="text-muted small px-1 fw-semibold" style="font-size: 0.75rem;"><i class="mdi mdi-filter-variant me-sm-1 text-primary" aria-hidden="true"></i><span class="d-none d-sm-inline">Periode:</span></span>
           <select id="filter-bulan" class="form-select form-select-sm border-0 bg-white shadow-xs fw-semibold" style="width: 140px; font-size: 0.78rem;">
             <option value="">Semua Bulan</option>
             @php
@@ -1382,7 +1389,7 @@
           <div class="metric-value text-warning mb-0" id="overdue-count">0</div>
           <small class="metric-sub text-danger fw-semibold" id="overdue-total">Rp 0 macet</small>
         </div>
-        <div class="metric-icon-box bg-warning-subtle text-warning border border-warning-subtle shadow-xs">
+        <div class="metric-icon-box bg-warning-subtle text-warning-emphasis border border-warning-subtle shadow-xs">
           <i class="mdi mdi-alert-circle-outline"></i>
         </div>
       </div>
@@ -1477,7 +1484,7 @@
             </span>
             <div>
               <h6 class="modal-title fw-bold text-white mb-0" id="modalBayarLabel">Kasir Pembayaran</h6>
-              <small class="text-white-50" style="font-size: 0.7rem;">Pencatatan Transaksi & Pelunasan</small>
+              <small class="text-white-50" style="font-size: 0.75rem;">Pencatatan Transaksi & Pelunasan</small>
             </div>
           </div>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -1486,21 +1493,21 @@
         <!-- Highlight Showcase: Total & Pelanggan Ringkas -->
         <div class="rounded-3 p-2.5 p-sm-3 d-flex align-items-center justify-content-between gap-2 shadow-xs" style="background: rgba(255, 255, 255, 0.08) !important; border: 1px solid rgba(255, 255, 255, 0.15) !important;">
           <div>
-            <div class="text-uppercase fw-semibold" style="font-size: 0.68rem; letter-spacing: 0.5px; color: rgba(255, 255, 255, 0.7) !important;" id="modal-total-label">Total Tagihan</div>
+            <div class="text-uppercase fw-semibold" style="font-size: 0.75rem; letter-spacing: 0.5px; color: rgba(255, 255, 255, 0.7) !important;" id="modal-total-label">Total Tagihan</div>
             <div class="fs-3 fw-bolder text-warning lh-1 my-1" id="modal-total-display">Rp 0</div>
             <div id="modal-cicilan-info" style="display: none;" class="mt-1">
-              <span class="badge bg-warning text-dark border border-warning" style="font-size: 0.65rem;">
+              <span class="badge bg-warning text-dark border border-warning" style="font-size: 0.75rem;">
                 <i class="mdi mdi-clock-check-outline me-1"></i>Sudah Dicicil: <span id="modal-cicilan-terbayar">Rp 0</span>
               </span>
             </div>
-            <small style="font-size: 0.7rem; color: rgba(255, 255, 255, 0.7) !important;">
+            <small style="font-size: 0.75rem; color: rgba(255, 255, 255, 0.7) !important;">
               Inv: <span class="text-white fw-semibold font-monospace" id="modal-noTagihan">-</span>
             </small>
           </div>
           <div class="text-end border-start ps-2 ps-sm-3" style="border-color: rgba(255, 255, 255, 0.18) !important;">
             <div class="fw-bold text-white fs-6 text-truncate" style="max-width: 175px;" id="modal-namaPelanggan">-</div>
-            <span class="badge" style="background: rgba(255, 255, 255, 0.18) !important; color: #ffffff !important; border: 1px solid rgba(255, 255, 255, 0.28) !important; font-size: 0.68rem;" id="modal-paket-badge">-</span>
-            <div class="mt-1" style="font-size: 0.68rem; color: rgba(255, 255, 255, 0.7) !important;">
+            <span class="badge" style="background: rgba(255, 255, 255, 0.18) !important; color: #ffffff !important; border: 1px solid rgba(255, 255, 255, 0.28) !important; font-size: 0.75rem;" id="modal-paket-badge">-</span>
+            <div class="mt-1" style="font-size: 0.75rem; color: rgba(255, 255, 255, 0.7) !important;">
               Periode: <span class="text-white fw-medium" id="modal-periode-display">-</span>
             </div>
           </div>
@@ -1515,7 +1522,7 @@
               <i class="mdi mdi-alert-circle text-warning fs-4"></i>
               <div>
                 <div class="fw-bold text-dark small">Perhatian: Pelanggan Memiliki Multi-Tunggakan</div>
-                <small class="text-muted" style="font-size: 0.72rem;">
+                <small class="text-muted" style="font-size: 0.75rem;">
                   Terdapat <strong id="multi-count" class="text-danger">0</strong> tagihan aktif (Total: <strong id="multi-total-tunggakan" class="text-danger">Rp 0</strong>)
                 </small>
               </div>
@@ -1524,13 +1531,13 @@
           <div class="row g-1">
             <div class="col-6">
               <button type="button" class="btn btn-sm btn-outline-warning w-100 fw-bold py-1 px-2 text-start d-flex flex-column shadow-xs" id="btn-mode-tagihan-ini">
-                <span style="font-size: 0.68rem;" class="text-muted">Bayar Tagihan Ini Saja</span>
+                <span style="font-size: 0.75rem;" class="text-muted">Bayar Tagihan Ini Saja</span>
                 <span class="fs-6 text-dark" id="txt-sisa-ini">Rp 0</span>
               </button>
             </div>
             <div class="col-6">
               <button type="button" class="btn btn-sm btn-warning w-100 fw-bold py-1 px-2 text-start d-flex flex-column shadow-xs" id="btn-mode-bayar-semua">
-                <span style="font-size: 0.68rem;" class="text-dark">LUNASI SEMUA TUNGGAKAN</span>
+                <span style="font-size: 0.75rem;" class="text-dark">LUNASI SEMUA TUNGGAKAN</span>
                 <span class="fs-6 text-dark" id="txt-total-semua">Rp 0</span>
               </button>
             </div>
@@ -1541,7 +1548,7 @@
           <input type="hidden" id="tagihan_id" name="tagihan_id" value="">
           <!-- Ganti Paket -->
           <div class="mb-2">
-            <button type="button" id="btn-ganti-paket" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.72rem;">
+            <button type="button" id="btn-ganti-paket" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.75rem;">
               <i class="mdi mdi-swap-horizontal me-1"></i>Ganti Paket
             </button>
             <div id="panel-ganti-paket" class="card border rounded-3 p-2 mt-2" style="display: none;">
@@ -1567,28 +1574,28 @@
                 <input type="radio" class="btn-check" name="metode_bayar_radio" id="metode_cod" value="cod" checked autocomplete="off">
                 <label class="btn btn-outline-secondary w-100 p-2 d-flex flex-column align-items-center justify-content-center text-center rounded-3 metode-card" for="metode_cod" style="min-height: 56px;">
                   <i class="mdi mdi-cash-multiple fs-4 text-success"></i>
-                  <span class="fw-bold d-block text-dark mt-1" style="font-size: 0.72rem;">Tunai</span>
+                  <span class="fw-bold d-block text-dark mt-1" style="font-size: 0.75rem;">Tunai</span>
                 </label>
               </div>
               <div class="col-3">
                 <input type="radio" class="btn-check" name="metode_bayar_radio" id="metode_transfer" value="transfer" autocomplete="off">
                 <label class="btn btn-outline-secondary w-100 p-2 d-flex flex-column align-items-center justify-content-center text-center rounded-3 metode-card" for="metode_transfer" style="min-height: 56px;">
                   <i class="mdi mdi-bank-transfer fs-4 text-primary"></i>
-                  <span class="fw-bold d-block text-dark mt-1" style="font-size: 0.72rem;">Transfer</span>
+                  <span class="fw-bold d-block text-dark mt-1" style="font-size: 0.75rem;">Transfer</span>
                 </label>
               </div>
               <div class="col-3">
                 <input type="radio" class="btn-check" name="metode_bayar_radio" id="metode_qris" value="qris" autocomplete="off">
                 <label class="btn btn-outline-secondary w-100 p-2 d-flex flex-column align-items-center justify-content-center text-center rounded-3 metode-card" for="metode_qris" style="min-height: 56px;">
                   <i class="mdi mdi-qrcode-scan fs-4 text-info"></i>
-                  <span class="fw-bold d-block text-dark mt-1" style="font-size: 0.72rem;">QRIS</span>
+                  <span class="fw-bold d-block text-dark mt-1" style="font-size: 0.75rem;">QRIS</span>
                 </label>
               </div>
               <div class="col-3">
                 <input type="radio" class="btn-check" name="metode_bayar_radio" id="metode_ewallet" value="ewallet" autocomplete="off">
                 <label class="btn btn-outline-secondary w-100 p-2 d-flex flex-column align-items-center justify-content-center text-center rounded-3 metode-card" for="metode_ewallet" style="min-height: 56px;">
                   <i class="mdi mdi-cellphone-nfc fs-4 text-warning"></i>
-                  <span class="fw-bold d-block text-dark mt-1" style="font-size: 0.72rem;">E-Wallet</span>
+                  <span class="fw-bold d-block text-dark mt-1" style="font-size: 0.75rem;">E-Wallet</span>
                 </label>
               </div>
             </div>
@@ -1613,9 +1620,9 @@
                 </div>
               </div>
               <div class="col-sm-6 text-sm-end pt-1 pt-sm-0 border-sm-start ps-sm-3" style="border-color: #e2e8f0 !important;">
-                <div class="small text-muted fw-semibold" style="font-size: 0.72rem;">Status / Kembalian</div>
+                <div class="small text-muted fw-semibold" style="font-size: 0.75rem;">Status / Kembalian</div>
                 <div class="fs-4 fw-bolder text-success" id="cash-change-display">Rp 0</div>
-                <div id="cash-change-status" style="font-size: 0.72rem;">
+                <div id="cash-change-status" style="font-size: 0.75rem;">
                   <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-0.5">
                     <i class="mdi mdi-check me-1"></i>Uang Pas
                   </span>
@@ -1625,7 +1632,7 @@
 
             <!-- Alert Cicilan Full Width (Anti-Potong / Anti-Truncate) -->
             <div id="cash-cicilan-alert" class="mt-2 pt-2 border-top" style="display: none; border-color: #fde68a !important;">
-              <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 text-warning-emphasis" style="font-size: 0.73rem;">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 text-warning-emphasis" style="font-size: 0.75rem;">
                 <span class="d-flex align-items-center gap-1">
                   <i class="mdi mdi-clock-alert-outline text-warning fs-6"></i>
                   <span>Nominal pembayaran kurang dari total tagihan</span>
@@ -1637,7 +1644,7 @@
 
           <!-- Step 3: Keterangan Catatan Tambahan (Compact) -->
           <div class="mb-1">
-            <label for="keterangan_bayar" class="form-label fw-semibold text-muted small mb-1" style="font-size: 0.72rem;">
+            <label for="keterangan_bayar" class="form-label fw-semibold text-muted small mb-1" style="font-size: 0.75rem;">
               Catatan / Referensi (Opsional)
             </label>
             <input type="text" id="keterangan_bayar" name="keterangan" class="form-control form-control-sm"
@@ -1757,7 +1764,7 @@
               <span class="fw-bold text-dark" style="font-size: 0.75rem;">
                 <i class="mdi mdi-history me-1 text-primary"></i>RIWAYAT PEMBAYARAN MASUK:
               </span>
-              <span class="badge bg-light text-muted border" id="struk-riwayat-count" style="font-size: 0.65rem;">0 transaksi</span>
+              <span class="badge bg-light text-muted border" id="struk-riwayat-count" style="font-size: 0.75rem;">0 transaksi</span>
             </div>
             <div id="struk-riwayat-list" class="bg-light bg-opacity-75 rounded-2 p-2 border" style="font-size: 0.75rem;"></div>
           </div>
@@ -1765,7 +1772,7 @@
           <div class="receipt-divider"></div>
 
           <!-- Footer Struk -->
-          <div class="text-center small text-muted mt-2" style="font-size: 0.72rem;">
+          <div class="text-center small text-muted mt-2" style="font-size: 0.75rem;">
             <div>Bukti tanda terima ini sah dan diterbitkan oleh sistem komputerisasi KNS NET.</div>
             <div class="fw-semibold mt-1">Terima kasih atas pembayaran Anda!</div>
           </div>

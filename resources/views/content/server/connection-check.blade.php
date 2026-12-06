@@ -113,12 +113,12 @@ function renderCards(servers) {
     const statusText = connected ? 'Terhubung' : 'Terputus';
     const badgeClass = connected ? 'bg-success' : 'bg-danger';
     const dotClass = connected ? 'online' : 'offline';
-    const identityHtml = s.identity ? `<div class="text-muted small mt-1"><i class="mdi mdi-router-wireless me-1"></i>${s.identity}</div>` : '';
-    const messageHtml = !connected ? `<div class="text-danger small mt-2" style="word-break:break-all;"><i class="mdi mdi-information-outline me-1"></i>${s.message}</div>` : '';
+    const identityHtml = s.identity ? `<div class="text-muted small mt-1"><i class="mdi mdi-router-wireless me-1"></i>${escHtml(s.identity)}</div>` : '';
+    const messageHtml = !connected ? `<div class="text-danger small mt-2" style="word-break:break-all;"><i class="mdi mdi-information-outline me-1"></i>${escHtml(s.message)}</div>` : '';
 
     html += `
     <div class="col-sm-6 col-lg-4 col-xl-3 mb-4">
-      <div class="card server-card h-100 ${borderClass}" data-server-id="${s.id}">
+      <div class="card server-card h-100 ${borderClass}" data-server-id="${escHtml(s.id)}">
         <div class="card-body">
           <div class="d-flex align-items-start justify-content-between mb-3">
             <div class="d-flex align-items-center">
@@ -126,8 +126,8 @@ function renderCards(servers) {
                 <i class="mdi ${statusIcon} mdi-24px"></i>
               </div>
               <div>
-                <h6 class="mb-0">${s.nama}</h6>
-                <small class="text-muted">${s.ip}:${s.port}</small>
+                <h6 class="mb-0">${escHtml(s.nama)}</h6>
+                <small class="text-muted">${escHtml(s.ip)}:${escHtml(s.port)}</small>
               </div>
             </div>
             <span class="pulse-dot ${dotClass}"></span>
@@ -139,7 +139,7 @@ function renderCards(servers) {
           ${messageHtml}
         </div>
         <div class="card-footer bg-transparent pt-0">
-          <button class="btn btn-sm btn-outline-primary w-100 btn-test-single" data-id="${s.id}">
+          <button class="btn btn-sm btn-outline-primary w-100 btn-test-single" data-id="${escHtml(s.id)}">
             <i class="mdi mdi-refresh me-1"></i>Test Ulang
           </button>
         </div>

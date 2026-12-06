@@ -32,9 +32,11 @@ $(document).ready(function() {
               <a class="dropdown-item fw-bold" href="javascript:void(0);" onclick="openEditModal('${row.id}')">
                 <i class="mdi mdi-pencil-outline me-1"></i> Edit
               </a>
+@if(auth()->user()->hasRole(1, 2))
               <a class="dropdown-item text-danger fw-bold" href="javascript:void(0);" onclick="deleteArea('${row.id}')">
                 <i class="mdi mdi-trash-can-outline me-1"></i> Delete
               </a>
+@endif
             </div>
           </div>
         `

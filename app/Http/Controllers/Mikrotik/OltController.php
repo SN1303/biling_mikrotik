@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Mikrotik;
 
 use App\Http\Controllers\Controller;
+use App\Models\Lamtim_odc;
+use App\SendRespon\LamtimResponse;
 use App\Services\oltService;
 use Illuminate\Http\Request;
 
@@ -78,6 +80,16 @@ class OltController extends Controller
    */
   public function destroy(string $id)
   {
+    try {
+      $idOlt = (int) decrypt($id);
+    } catch (\Throwable $e) {
+      return LamtimResponse::badRequest('ID tidak valid.');
+    }
+    // Sama dengan GoogleMapController::deleteOLT
+    $jumlahOdc = Lamtim_odc::where('idOlt', $idOlt)->count();
+    if ($jumlahOdc > 0) {
+      return LamtimResponse::badRequest("OLT tidak bisa dihapus, masih ada {$jumlahOdc} ODC yang terhubung. Hapus ODC-nya terlebih dahulu.");
+    }
     return $this->service->deleteByEncryptedId($id);
   }
   public function json(Request $request)

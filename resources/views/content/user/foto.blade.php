@@ -78,7 +78,7 @@
           <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content bg-transparent border-0">
               <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3" data-bs-dismiss="modal" aria-label="Close" style="z-index: 1051;"></button>
-              <img src="${imgSrc}" alt="${imgAlt}" class="img-fluid rounded">
+              <img src="${escHtml(imgSrc)}" alt="${escHtml(imgAlt)}" class="img-fluid rounded">
             </div>
           </div>
         </div>
@@ -96,20 +96,9 @@
     $(document).on('click', '.btn-delete-foto', function() {
       const fotoId = $(this).data('id');
       const fotoCard = $(this).closest('.foto-card');
+      const namaFoto = $(this).data('nama');
       
-      Swal.fire({
-        title: "Yakin ingin menghapus?",
-        text: "Foto yang dihapus tidak dapat dikembalikan!",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "YA, HAPUS!",
-        cancelButtonText: "BATAL",
-        buttonsStyling: false,
-        customClass: {
-          confirmButton: "btn btn-primary me-2",
-          cancelButton: "btn btn-outline-danger"
-        }
-      }).then((result) => {
+      konfirmasiHapus('Yakin ingin menghapus?', `Hapus foto "${namaFoto}"? Foto tidak bisa dikembalikan.`).then((result) => {
         if (result.isConfirmed) {
           $.ajax({
             url: "{{ route('foto.destroy', ':id') }}".replace(':id', fotoId),
@@ -164,8 +153,9 @@
     @if($query->fotos && $query->fotos->count() > 0)
       <div class="foto-grid">
         @foreach($query->fotos as $foto)
+          @php $idFoto = encrypt($foto->id); @endphp
           <div class="foto-card">
-            <img src="{{ Storage::url($foto->foto) }}" alt="{{ basename($foto->foto) }}" class="foto-img">
+            <img src="{{ route('foto.lihat', $idFoto) }}" alt="{{ basename($foto->foto) }}" class="foto-img" loading="lazy">
             <div class="foto-info">
               <div class="foto-nama">{{ basename($foto->foto) }}</div>
               <div class="foto-meta">
@@ -174,12 +164,12 @@
                 <div><i class="mdi mdi-weight me-1"></i>{{ $foto->ukuran }}</div>
                 @endif
                 @if($foto->created_at)
-                <div><i class="mdi mdi-calendar me-1"></i>{{ $foto->created_at->format('d-m-Y H:i') }}</div>
+                <div><i class="mdi mdi-calendar me-1"></i>{{ $foto->created_at->format('d/m/Y H:i') }}</div>
                 @endif
               </div>
               @if(auth()->user()->hasRole(1,2,4,7))
               <div class="mt-2">
-                <button class="btn btn-sm btn-danger btn-delete-foto" data-id="{{ encrypt($foto->id) }}">
+                <button class="btn btn-sm btn-danger btn-delete-foto" data-id="{{ $idFoto }}" data-nama="{{ basename($foto->foto) }}">
                   <i class="mdi mdi-delete"></i> Hapus
                 </button>
               </div>
@@ -210,8 +200,8 @@
         <form id="formUploadFoto">
           <div class="mb-3">
             <label for="fotos" class="form-label">Pilih Foto (Bisa lebih dari satu)</label>
-            <input type="file" class="form-control" id="fotos" name="fotos[]" multiple accept="image/*">
-            <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 5MB per file.</small>
+            <input type="file" class="form-control" id="fotos" name="fotos[]" multiple accept="image/*" aria-describedby="fotosHelp">
+            <small id="fotosHelp" class="text-muted">Maks 5 MB per foto, format JPG/PNG/GIF.</small>
           </div>
           <button type="submit" class="btn btn-primary">
             <i class="mdi mdi-upload"></i> Upload Foto

@@ -14,6 +14,8 @@ class LoginBasic extends Controller
   /** Maksimal percobaan login gagal per (email + IP) sebelum dikunci sementara */
   private const MAX_ATTEMPTS = 5;
   private const DECAY_SECONDS = 60;
+  // Batas per IP saja (semua email) sengaja tidak dipakai: TrustProxies belum diatur, jadi di balik
+  // Cloudflare semua staf terlihat ber-IP sama dan 20 login gagal dari siapa pun akan mengunci semua staf.
 
   public function index()
   {
@@ -30,7 +32,6 @@ class LoginBasic extends Controller
     ]);
 
     $throttleKey = Str::lower($request->input('email')) . '|' . $request->ip();
-
     if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_ATTEMPTS)) {
       $seconds = RateLimiter::availableIn($throttleKey);
       throw ValidationException::withMessages([

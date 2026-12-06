@@ -138,13 +138,13 @@ function fetchSecrets(idMikrotik) {
         renderTable(secretsData);
         $('#btn-sync').removeClass('d-none');
       } else {
-        $('#sync-container').html(`<div class="alert alert-danger"><i class="mdi mdi-alert-circle me-1"></i>${response.message}</div>`);
+        $('#sync-container').html(`<div class="alert alert-danger"><i class="mdi mdi-alert-circle me-1"></i>${escHtml(response.message)}</div>`);
       }
     },
     error: function(xhr) {
       $('#btn-fetch').prop('disabled', false).html('<i class="mdi mdi-cloud-download me-1"></i>Fetch');
       const msg = xhr.responseJSON?.message || 'Gagal mengambil data dari Mikrotik.';
-      $('#sync-container').html(`<div class="alert alert-danger"><i class="mdi mdi-alert-circle me-1"></i>${msg}</div>`);
+      $('#sync-container').html(`<div class="alert alert-danger"><i class="mdi mdi-alert-circle me-1"></i>${escHtml(msg)}</div>`);
     }
   });
 }
@@ -182,21 +182,21 @@ function renderTable(data) {
       ? '<span class="badge status-new">Baru</span>'
       : '<span class="badge status-existing">Sudah Ada</span>';
     const disabledBadge = s.disabled
-      ? '<span class="badge bg-danger">Disabled</span>'
-      : '<span class="badge bg-success">Active</span>';
+      ? '<span class="badge bg-label-secondary" title="Secret PPPoE dinonaktifkan di MikroTik">Nonaktif</span>'
+      : '<span class="badge bg-label-success">Aktif</span>';
     const dbInfo = s.status === 'existing'
-      ? `<small class="text-muted d-block">${s.db_user_name || '-'}</small>`
+      ? `<small class="text-muted d-block">${escHtml(s.db_user_name || "-")}</small>`
       : '';
 
     rows += `<tr>
       <td><input type="checkbox" class="form-check-input sync-check" data-index="${data.indexOf(s)}" checked></td>
       <td>${i + 1}</td>
-      <td><strong>${s.name}</strong>${dbInfo}</td>
-      <td>${s.profile || '-'}</td>
-      <td><code>${s.remote_address || '-'}</code></td>
+      <td><strong>${escHtml(s.name)}</strong>${dbInfo}</td>
+      <td>${escHtml(s.profile || "-")}</td>
+      <td><code>${escHtml(s.remote_address || "-")}</code></td>
       <td>${statusBadge}</td>
       <td>${disabledBadge}</td>
-      <td><small class="text-muted">${s.comment || '-'}</small></td>
+      <td><small class="text-muted">${escHtml(s.comment || "-")}</small></td>
     </tr>`;
   });
 
@@ -312,6 +312,7 @@ function doSync(secrets) {
     const pct = Math.round((processed / total) * 100);
     $('#syncProgressBar').css('width', pct + '%').text(pct + '%');
     $('#syncProgressText').text(`Diproses: ${processed} / ${total}`);
+    $('#btn-sync').html(`<i class="mdi mdi-loading mdi-spin me-1"></i>Menyinkronkan ${processed}/${total}`);
   }
 
   function processBatch(index) {
@@ -361,7 +362,7 @@ function finishSync(created, updated, failed, errors) {
   let errorHtml = '';
   if (errors.length > 0) {
     errorHtml = `<div class="text-start mt-3" style="max-height:150px;overflow-y:auto"><small class="text-danger">`;
-    errors.forEach(e => { errorHtml += `${e}<br>`; });
+    errors.forEach(e => { errorHtml += `${escHtml(e)}<br>`; });
     errorHtml += `</small></div>`;
   }
 

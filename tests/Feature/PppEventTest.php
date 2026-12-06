@@ -23,7 +23,7 @@ class PppEventTest extends TestCase
   protected function setUp(): void
   {
     parent::setUp();
-    $this->assertSame('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
+    $this->assertStringStartsWith('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
     config(['services.ppp_notif.secret' => 'rahasia']);
     $this->mikrotik = self::buatMikrotik();
     $this->rizal = self::buatPelanggan('Rizal', 'rizal@tj-1', $this->mikrotik);

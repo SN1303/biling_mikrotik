@@ -47,7 +47,7 @@
                   </a>`;
               @endif
               @if(auth()->user()->hasRole(1,2))
-              actions += `<a class="dropdown-item btn-delete text-danger fw-bold" href="javascript:void(0);" data-id="${data}">
+              actions += `<a class="dropdown-item btn-delete text-danger fw-bold" href="javascript:void(0);" data-id="${data}" data-nama="${escSekali(row.name)}">
                     <i class="mdi mdi-trash-can-outline me-1"></i> Delete
                   </a>`;
               @endif
@@ -140,7 +140,7 @@
           render: function() {
             return ''
           }
-        }],
+        }, { targets: [3, 2], responsivePriority: 1 }, { targets: [4, 6, 7, 9, 10], responsivePriority: 100 }, { targets: [8], responsivePriority: 1000 }, { targets: [5], responsivePriority: 10000 }],
 
         destroy: !0,
         dom: '<"card-header flex-column flex-md-row"<"head-label text-center"><"dt-action-buttons text-end pt-3 pt-md-0"B>>' +
@@ -158,7 +158,7 @@
           details: {
             display: $.fn.dataTable.Responsive.display.modal({
               header: function (e) {
-                return "Details Data";
+                return "Rincian Pelanggan";
               }
             }),
             type: "column",
@@ -172,28 +172,16 @@
         }
       });
       $("div.head-label").html('<h5 class="card-title mb-0">Data Pelanggan</h5>');
-      $("div.dt-action-buttons").html('<a href="{{ route('user.export') }}" class="btn btn-success"><i class="mdi mdi-file-excel-outline me-1"></i> Download Excel</a>');
+      $("div.dt-action-buttons").html('<a href="{{ route('user.export') }}" class="btn btn-outline-success"><i class="mdi mdi-file-excel-outline me-1"></i> Unduh Excel</a>');
 
       // Delete functionality
       $(document).on('click', '.btn-delete', function(e) {
         e.preventDefault();
 
         const userId = $(this).data('id');
-        const userName = $(this).closest('tr').find('td:nth-child(4)').text(); // Get user name from table
+        const userName = $(this).data('nama');
 
-         Swal.fire({
-        title: "Yakin ingin menghapus?",
-        text: "Data yang dihapus tidak dapat dikembalikan!",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "YA, HAPUS!",
-        cancelButtonText: "BATAL",
-        buttonsStyling: false,
-        customClass: {
-          confirmButton: "btn btn-primary me-2",
-          cancelButton: "btn btn-outline-danger"
-        }
-      }).then((result) => {
+         konfirmasiHapus('Yakin ingin menghapus?', `Hapus pelanggan "${userName}"? Data tidak bisa dikembalikan.`).then((result) => {
           if (result.isConfirmed) {
             // Send delete request
             $.ajax({
@@ -356,8 +344,8 @@
         <form id="formUploadFoto">
           <div class="mb-3">
             <label for="fotos" class="form-label">Pilih Foto (Bisa lebih dari satu)</label>
-            <input type="file" class="form-control" id="fotos" name="fotos[]" multiple accept="image/*">
-            <small class="text-muted">Format: JPG, PNG, GIF. Maksimal 5MB per file.</small>
+            <input type="file" class="form-control" id="fotos" name="fotos[]" multiple accept="image/*" aria-describedby="fotosHelp">
+            <small id="fotosHelp" class="text-muted">Maks 5 MB per foto, format JPG/PNG/GIF.</small>
           </div>
           <button type="submit" class="btn btn-primary">
             <i class="mdi mdi-upload"></i> Upload Foto

@@ -10,7 +10,7 @@ $isFlex = true;
 @section('title', 'Data Pelanggan Mapping')
 
 @section("vendor-style")
-<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
 <style>
   /* Hilangkan padding default layout agar map benar-benar full screen */
   .layout-page {
@@ -554,7 +554,7 @@ $isFlex = true;
 
 
 @section("vendor-script")
-<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 @endsection
 
 @section('page-script')
@@ -1121,7 +1121,7 @@ function tampilkanNamaLabel(position, nama, type = 'all') {
     offset: [0, -10]
   })
   .setLatLng(position)
-  .setContent(nama);
+  .setContent(escHtml(nama));
 
   nameLabel.options.type = type;
 
@@ -1243,12 +1243,12 @@ fetch(`/mapping/json/mapping/show/user`)
       if (item.type === 'ODC') {
         // Simpan marker & posisi ODC
         const marker = L.marker(position, { icon, type: 'odc' }).addTo(map);
-        marker.bindPopup(`<b>ODC</b><br>Nama: ${item.nama}
-        <br>Port: ${item.port}
-        <br>Port Sisa: ${item.portSisa}
-        <br>Port OLT: ${item.portOlt}
-        <br>Total ODP: ${item.totalOdp}
-        <br>Total User: ${item.countUser}
+        marker.bindPopup(`<b>ODC</b><br>Nama: ${escHtml(item.nama)}
+        <br>Port: ${escHtml(item.port)}
+        <br>Port Sisa: ${escHtml(item.portSisa)}
+        <br>Port OLT: ${escHtml(item.portOlt)}
+        <br>Total ODP: ${escHtml(item.totalOdp)}
+        <br>Total User: ${escHtml(item.countUser)}
         `);
         odcMap[item.id] = position;
         allMarkers.push(marker);
@@ -1276,9 +1276,9 @@ fetch(`/mapping/json/mapping/show/user`)
       else if (item.type === 'ODP') {
         // Simpan marker & posisi ODP
         const marker = L.marker(position, { icon, type: 'odp' }).addTo(map);
-        marker.bindPopup(`<b>ODP</b><br>Nama: ${item.nama}<br>Port: ${item.port}<br>Port Sisa: ${item.portSisa}
-        <br>Port ODC: ${item.portOdc}
-        <br>Total User: ${item.countUser}
+        marker.bindPopup(`<b>ODP</b><br>Nama: ${escHtml(item.nama)}<br>Port: ${escHtml(item.port)}<br>Port Sisa: ${escHtml(item.portSisa)}
+        <br>Port ODC: ${escHtml(item.portOdc)}
+        <br>Total User: ${escHtml(item.countUser)}
         `);
         odpMap[item.id] = position;
         allMarkers.push(marker);
@@ -1333,11 +1333,11 @@ fetch(`/mapping/json/mapping/show/user`)
 
         const marker = L.marker(position, { icon: userIcon, type: 'user' }).addTo(map);
         marker.bindPopup(`<b>USER</b>
-        <br>ID User: ${item.idUser}
-        <br>Nama: ${item.nama}
+        <br>ID User: ${escHtml(item.idUser)}
+        <br>Nama: ${escHtml(item.nama)}
         <br>Status: <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${st.color};margin:0 4px -1px 0;"></span>${st.label}
-        <br>Kategori: ${item.kategori}
-        <br>Paket: ${item.paket}`);
+        <br>Kategori: ${escHtml(item.kategori)}
+        <br>Paket: ${escHtml(item.paket)}`);
         allMarkers.push(marker);
 
         // Tambahkan label nama user
@@ -1456,14 +1456,14 @@ fetch(`/mapping/json/mapping/show/user`)
       <div class="vr mx-1 d-none d-md-inline" style="height: 22px;"></div>
 
       <div class="btn-group btn-group-sm shadow-xs" role="group" aria-label="Toggle Label">
-        <button type="button" class="btn btn-secondary" onclick="toggleDistanceLabels()" id="toggle-distance" title="Tampilkan / sembunyikan label jarak">
-          <i class="mdi mdi-ruler"></i><span class="d-none d-xxl-inline ms-1"><span id="distance-label-text">Sembunyikan</span> Jarak</span>
+        <button type="button" class="btn btn-secondary" onclick="toggleDistanceLabels()" id="toggle-distance" title="Tampilkan / sembunyikan label jarak" aria-label="Tampilkan / sembunyikan label jarak">
+          <i class="mdi mdi-ruler"></i><span class="d-none d-lg-inline ms-1"><span id="distance-label-text">Sembunyikan</span> Jarak</span>
         </button>
-        <button type="button" class="btn btn-outline-secondary" onclick="toggleNameLabels()" id="toggle-name" title="Tampilkan / sembunyikan nama ODC & ODP">
-          <i class="mdi mdi-label-outline"></i><span class="d-none d-xxl-inline ms-1"><span id="name-label-text">Tampilkan</span> Nama</span>
+        <button type="button" class="btn btn-outline-secondary" onclick="toggleNameLabels()" id="toggle-name" title="Tampilkan / sembunyikan nama ODC & ODP" aria-label="Tampilkan / sembunyikan nama ODC & ODP">
+          <i class="mdi mdi-label-outline"></i><span class="d-none d-lg-inline ms-1"><span id="name-label-text">Tampilkan</span> Nama</span>
         </button>
-        <button type="button" class="btn btn-outline-info" onclick="toggleUserNameLabels()" id="toggle-user-name" title="Tampilkan / sembunyikan nama pelanggan">
-          <i class="mdi mdi-account-circle-outline"></i><span class="d-none d-xxl-inline ms-1"><span id="user-name-label-text">Tampilkan</span> Pelanggan</span>
+        <button type="button" class="btn btn-outline-info" onclick="toggleUserNameLabels()" id="toggle-user-name" title="Tampilkan / sembunyikan nama pelanggan" aria-label="Tampilkan / sembunyikan nama pelanggan">
+          <i class="mdi mdi-account-circle-outline"></i><span class="d-none d-lg-inline ms-1"><span id="user-name-label-text">Tampilkan</span> Pelanggan</span>
         </button>
       </div>
     </div>

@@ -71,6 +71,16 @@ class KategoriController extends Controller
    */
   public function destroy(string $id)
   {
+    try {
+      $rawId = decrypt($id);
+    } catch (\Throwable $e) {
+      return \App\SendRespon\LamtimResponse::badRequest('ID tidak valid.');
+    }
+    // Paket yang masih memakai kategori ini akan kehilangan induknya: tolak dengan pesan jelas
+    if (\App\Models\Lamtim_paket::where('idKategori', $rawId)->exists()) {
+      return \App\SendRespon\LamtimResponse::badRequest('Kategori tidak bisa dihapus karena masih dipakai oleh paket. Pindahkan atau hapus paket tersebut terlebih dahulu.');
+    }
+
     return $this->service->deleteByEncryptedId($id);
   }
 

@@ -12,6 +12,7 @@ use App\Services\UserService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -26,6 +27,28 @@ class UserController extends Controller
   }
 
 
+
+  /**
+   * Decrypt ID dari URL/form; gagal = 404 (bukan 500).
+   */
+  private function decryptAtau404(string $nilai)
+  {
+    try {
+      return decrypt($nilai);
+    } catch (\Throwable $e) {
+      abort(404);
+    }
+  }
+
+  /**
+   * Ambil pelanggan (idRole 5) dari ID terenkripsi; tidak ada/ bukan pelanggan = 404.
+   */
+  private function pelangganAtau404(string $idTerenkripsi, array $with = []): User
+  {
+    $pelanggan = $this->service->findPelanggan($this->decryptAtau404($idTerenkripsi), $with);
+    abort_if(!$pelanggan, 404);
+    return $pelanggan;
+  }
 
   /**
    * Display a listing of the resource.
@@ -96,7 +119,7 @@ class UserController extends Controller
       'status_ppn'      => ['required', 'in:0,1'],
       'status_tagihan'  => ['required', 'in:0,1'],
       'jenis_bayar'     => ['required', 'in:1,2'],
-      'google_map_url'  => ['nullable', 'string'],
+      'google_map_url'  => ['nullable', 'string', 'url', 'regex:/^https?:\/\//i'],
       'jenis_kelamin'   => ['required', 'in:L,P'],
       'jenis_identitas' => ['required', 'in:KTP,KK,SIM,PASPOR,KARTU_PELAJAR,KARTU_MAHASISWA,NPWP,BPJS,LAINNYA'],
       'no_identitas'    => ['required', 'string', 'max:100'],
@@ -202,7 +225,7 @@ class UserController extends Controller
           Log::warning('MikroTik API secret add tidak mengembalikan ret ID', ['response' => $responseApi]);
         }
       } catch (\Throwable $e) {
-        $messageApi = '⚠️ Koneksi API MikroTik gagal (' . $e->getMessage() . '), akun tetap tersimpan di database.';
+        $messageApi = '⚠️ Koneksi API MikroTik gagal, akun tetap tersimpan di database.';
         Log::error('Mikrotik API connection error saat tambah user: ' . $e->getMessage());
       }
 
@@ -245,7 +268,7 @@ class UserController extends Controller
    */
   public function showFoto(string $id)
   {
-    $query = User::with('fotos')->find(decrypt($id));
+    $query = $this->pelangganAtau404($id, ['fotos']);
     return view('content.user.foto', compact('id', 'query'));
   }
 
@@ -254,7 +277,7 @@ class UserController extends Controller
    */
   public function edit(string $id)
   {
-    $query = User::with(['user_detail', 'user_mikrotik'])->find(decrypt($id));
+    $query = $this->pelangganAtau404($id, ['user_detail', 'user_mikrotik']);
     return view('content.user.edit', compact('id', 'query'));
   }
 
@@ -263,6 +286,9 @@ class UserController extends Controller
    */
   public function update(Request $request, string $id)
   {
+    // Hanya pelanggan (idRole 5) yang boleh diubah lewat sini; staf/admin = 404
+    $pelanggan = $this->pelangganAtau404($id);
+
     $validated = $request->validate([
       'nama' => ['required', 'string', 'max:100'],
       'julukan' => ['nullable', 'string', 'max:100'],
@@ -278,7 +304,7 @@ class UserController extends Controller
       'status_ppn' => ['required', 'in:0,1'],
       'status_tagihan' => ['required', 'in:0,1'],
       'jenis_bayar' => ['required', 'in:1,2'],
-      'google_map_url' => ['nullable', 'url'],
+      'google_map_url' => ['nullable', 'url', 'regex:/^https?:\/\//i'],
       'jenis_kelamin' => ['required', 'in:L,P'],
       //'telegram' => ['nullable', 'string', 'max:100'],
       'jenis_identitas' => ['required', 'in:KTP,KK,SIM,PASPOR,KARTU_PELAJAR,KARTU_MAHASISWA,NPWP,BPJS,LAINNYA'],
@@ -289,7 +315,7 @@ class UserController extends Controller
 
     $arataArray = [
       'name'          => $validated['nama'],
-      'julukan'       => $validated['julukan'],
+      'julukan'       => $validated['julukan'] ?? null,
       'isActive'      => $validated['status_user'],
       'wa'            => $validated['wa'],
       'idRole'        => 5,
@@ -299,7 +325,7 @@ class UserController extends Controller
       $arataArray['password'] = $validated['password'];
     }
     $arataArrayDetail = [
-      'idArea'        => !empty($validated['area']) ? decrypt($validated['area']) : null,
+      'idArea'        => !empty($validated['area']) ? $this->decryptAtau404($validated['area']) : null,
       'tglDafatar'    => $validated['tgl_daftar'],
       'tglJatuhTempo' => $validated['jatuh_tempo'],
       'statusPpn'     => $validated['status_ppn'],
@@ -320,7 +346,7 @@ class UserController extends Controller
     if (!empty($validated['mulai_tagih'])) {
       $arataArrayDetail['mulaiTagih'] = $validated['mulai_tagih'] . '-01';
     }
-    $decryptedId = decrypt($id);
+    $decryptedId = $pelanggan->id;
     $response = $this->service->updateUserMikrotik($arataArray, $arataArrayDetail, $decryptedId);
 
     // Update statusIsolir di tabel lamtim_user_mikrotik_details
@@ -342,6 +368,9 @@ class UserController extends Controller
       $rawId = decrypt($id);
     } catch (\Exception $e) {
       return \App\SendRespon\LamtimResponse::badRequest('ID tidak valid.');
+    }
+    if (!$this->service->findPelanggan($rawId)) {
+      return \App\SendRespon\LamtimResponse::notFound('Pelanggan tidak ditemukan.');
     }
     if (\App\Models\Lamtim_transaksi::where('idUser', $rawId)->where('total', '>', 0)->exists()) {
       return \App\SendRespon\LamtimResponse::badRequest('Pelanggan ini sudah memiliki riwayat pembayaran sehingga tidak bisa dihapus. Nonaktifkan pelanggan saja agar riwayat keuangan tetap tersimpan.');
@@ -378,6 +407,11 @@ class UserController extends Controller
     $where = ['idRole' => 5];
 
     $query = \App\Models\User::select($columns)->with($with)->where($where)->get();
+
+    // Bendahara & Kolektor tidak boleh melihat nomor identitas (KTP dll). Password PPPoE sudah di-$hidden di model.
+    if (in_array((int) auth()->user()?->idRole, [3, 6], true)) {
+      $query->each(fn($u) => $u->user_detail?->makeHidden('noIdentitas'));
+    }
     $datatable = \Yajra\DataTables\Facades\DataTables::of($query);
 
     // Tambahkan callback untuk kolom yang ada
@@ -445,8 +479,8 @@ class UserController extends Controller
     });
 
     $datatable->addColumn('googleMap', function ($row) {
-      if ($row->user_detail && $row->user_detail->googleMap) {
-        return '<a href="' . e($row->user_detail->googleMap) . '" target="_blank" class="btn btn-sm btn-outline-primary"><i class="mdi mdi-map-marker"></i> Lihat</a>';
+      if ($row->user_detail && $row->user_detail->googleMap && preg_match('#^https?://#i', $row->user_detail->googleMap)) {
+        return '<a href="' . e($row->user_detail->googleMap) . '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary"><i class="mdi mdi-map-marker"></i> Lihat</a>';
       }
       return '<span class="text-muted">-</span>';
     });
@@ -488,8 +522,8 @@ class UserController extends Controller
    */
   public function editMapping($id)
   {
-    $query = User::with(['user_mikrotik', 'user_detail'])->find(decrypt($id));
-    
+    $query = $this->pelangganAtau404($id, ['user_mikrotik', 'user_detail']);
+
     // Prepare data untuk JavaScript (hindari PHP di blade)
     $dariDb = $query->user_mikrotik->namaMikrotikUser ?? '';
     $hasUserMikrotik = $query->user_mikrotik?->id !== null;
@@ -545,8 +579,9 @@ class UserController extends Controller
       $validated = $request->validate($rules);
       $odp = $this->service->getOdpOdcOlt($validated['odp']);
       $idd = $validated['idd'];
+      $pelanggan = $this->pelangganAtau404($idd);
       $dataArray = [
-        'idUser'              => decrypt($idd),
+        'idUser'              => $pelanggan->id,
         'idKategori'          => $validated['kategori'],
         'idPaket'             => $validated['paket'],
         'idMikrotik'          => $validated['idmikrotik'],
@@ -603,7 +638,7 @@ class UserController extends Controller
           Log::info($messageApi, [
             'ret_id'  => $responseApi['after']['ret'],
             'command' => '/ppp/secret/add',
-            'data'    => $validated
+            'data'    => Arr::except($validated, ['password', 'secretapi'])
           ]);
 
           $dataArray['idMikrotikUser'] = $responseApi['after']['ret'];  // Tambahkan ke dataArray
@@ -612,7 +647,7 @@ class UserController extends Controller
           Log::warning($messageApi, [
             'response' => $responseApi,
             'command'  => '/ppp/secret/add',
-            'data'     => $validated
+            'data'     => Arr::except($validated, ['password', 'secretapi'])
           ]);
         }
       }
@@ -623,12 +658,14 @@ class UserController extends Controller
       }
     } catch (\Throwable $e) {
       // Log error untuk debugging
+      if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+        throw $e;
+      }
       Log::error('Gagal menyimpan mapping: ' . $e->getMessage());
 
       return response()->json([
         'status' => false,
         'message' => 'Terjadi kesalahan pada server',
-        'error' => $e->getMessage()
       ], 500);
     }
   }

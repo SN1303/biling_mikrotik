@@ -9,6 +9,7 @@ use App\Models\Lamtim_paket;
 use App\Services\BaseService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class PaketController extends Controller
 {
@@ -40,10 +41,10 @@ class PaketController extends Controller
   public function store(Request $request)
   {
     $validated = $request->validate([
-      'idKategori'  => 'required|numeric',
-      'kode'        => 'required|string|max:255',
+      'idKategori'  => 'required|integer|exists:lamtim_kategoris,id',
+      'kode'        => 'required|string|max:255|unique:lamtim_pakets,kode',
       'nama'        => 'required|string|max:255',
-      'price'       => 'required|numeric', // 'price' seharusnya numeric (integer atau float)
+      'price'       => 'required|integer|min:0', // rupiah bulat
       //'picture'     => 'required|image|mimes:jpeg,png,jpg,gif|max:2048', // 'picture' lebih baik divalidasi sebagai file gambar
       'description' => 'required|string',
       'isActive'    => 'required|boolean',
@@ -74,11 +75,17 @@ class PaketController extends Controller
    */
   public function update(Request $request, string $id)
   {
+    try {
+      $rawId = decrypt($id);
+    } catch (\Exception $e) {
+      return \App\SendRespon\LamtimResponse::badRequest('ID tidak valid.');
+    }
+
     $validated = $request->validate([
-      'idKategori'  => 'required|numeric',
-      'kode'        => 'required|string|max:255',
+      'idKategori'  => 'required|integer|exists:lamtim_kategoris,id',
+      'kode'        => ['required', 'string', 'max:255', Rule::unique('lamtim_pakets', 'kode')->ignore($rawId)],
       'nama'        => 'required|string|max:255',
-      'price'       => 'required|numeric', // 'price' seharusnya numeric (integer atau float)
+      'price'       => 'required|integer|min:0', // rupiah bulat
       //'picture'     => 'required|image|mimes:jpeg,png,jpg,gif|max:2048', // 'picture' lebih baik divalidasi sebagai file gambar
       'description' => 'required|string',
       'speed_limit' => 'nullable|string|max:50',
@@ -139,7 +146,7 @@ class PaketController extends Controller
         return encrypt($row->id);
       },
       'kategori' => function ($row) {
-        return $row->kategori->nama;
+        return $row->kategori?->nama ?? '-';
       },
 
 

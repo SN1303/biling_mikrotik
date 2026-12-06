@@ -31,6 +31,10 @@ if ($hour >= 5 && $hour < 11) {
 @if($lihatUang)
 <script>
   document.addEventListener('DOMContentLoaded', function() {
+    const isDark = document.documentElement.classList.contains('dark-style');
+    const warnaTeks = isDark ? '#e2e8f0' : '#0f172a';
+    const warnaRedup = isDark ? '#94a3b8' : '#64748b';
+
     // Revenue Chart with Modern NOC styling
     const revenueChartEl = document.querySelector('#revenueChart');
     if (revenueChartEl) {
@@ -70,7 +74,7 @@ if ($hour >= 5 && $hour < 11) {
           axisTicks: { show: false },
           labels: {
             style: {
-              colors: '#64748b',
+              colors: warnaRedup,
               fontSize: '12px',
               fontWeight: 500
             }
@@ -79,7 +83,7 @@ if ($hour >= 5 && $hour < 11) {
         yaxis: {
           labels: {
             style: {
-              colors: '#64748b',
+              colors: warnaRedup,
               fontSize: '12px'
             },
             formatter: function (val) {
@@ -93,7 +97,7 @@ if ($hour >= 5 && $hour < 11) {
           }
         },
         tooltip: {
-          theme: 'light',
+          theme: isDark ? 'dark' : 'light',
           y: {
             formatter: function (val) {
               return 'Rp ' + val.toLocaleString('id-ID');
@@ -101,14 +105,14 @@ if ($hour >= 5 && $hour < 11) {
           }
         },
         grid: {
-          borderColor: '#f1f5f9',
+          borderColor: isDark ? '#334155' : '#f1f5f9',
           strokeDashArray: 4,
           padding: { top: 10, right: 10, bottom: 0, left: 10 }
         },
         markers: {
           size: 4,
           colors: ['#2563eb'],
-          strokeColors: '#ffffff',
+          strokeColors: isDark ? '#1e293b' : '#ffffff',
           strokeWidth: 2,
           hover: { size: 6 }
         }
@@ -131,9 +135,11 @@ if ($hour >= 5 && $hour < 11) {
         },
         series: hasData ? [paidBills, unpaidBills] : [1],
         labels: hasData ? ['Terbayar', 'Belum Bayar'] : ['Belum Ada Tagihan'],
-        colors: hasData ? ['#10b981', '#ef4444'] : ['#e2e8f0'],
+        colors: hasData ? ['#10b981', '#ef4444'] : [isDark ? '#334155' : '#e2e8f0'],
+        tooltip: { theme: isDark ? 'dark' : 'light' },
         legend: {
           position: 'bottom',
+          labels: { colors: warnaRedup },
           fontSize: '13px',
           fontWeight: 600,
           markers: { radius: 12 }
@@ -149,13 +155,13 @@ if ($hour >= 5 && $hour < 11) {
                   show: true,
                   fontSize: '13px',
                   fontWeight: 600,
-                  color: '#64748b'
+                  color: warnaRedup
                 },
                 value: {
                   show: true,
                   fontSize: '20px',
                   fontWeight: 700,
-                  color: '#0f172a',
+                  color: warnaTeks,
                   formatter: function(val) {
                     return hasData ? val : 0;
                   }
@@ -165,7 +171,7 @@ if ($hour >= 5 && $hour < 11) {
                   label: 'Total Tagihan',
                   fontSize: '12px',
                   fontWeight: 600,
-                  color: '#64748b',
+                  color: warnaRedup,
                   formatter: function() {
                     return {{ (int) $stats['monthly_bills'] }};
                   }
@@ -329,7 +335,7 @@ if ($hour >= 5 && $hour < 11) {
     <div class="card">
       <div class="card-header pb-2">
         <h5 class="card-title mb-0">Realisasi Tagihan</h5>
-        <small class="text-muted">{{ Carbon\Carbon::now()->isoFormat('MMMM Y') }}</small>
+        <small class="text-muted">{{ Carbon\Carbon::now()->locale('id')->isoFormat('MMMM Y') }}</small>
       </div>
       <div class="card-body pt-1">
         <div id="billsChart"></div>

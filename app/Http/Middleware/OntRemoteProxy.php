@@ -19,6 +19,8 @@ use Symfony\Component\HttpFoundation\Response;
 class OntRemoteProxy
 {
   private const COOKIE = 'ont_remote';
+  // Batas isi request yang diteruskan ke ONT (byte)
+  private const MAKS_BODY = 8388608;
   // Authorization: untuk ONT yang login lewat HTTP Basic/Digest (billing tidak memakainya di host ini)
   private const HEADER_DITERUSKAN = ['Content-Type', 'User-Agent', 'Accept', 'Accept-Language', 'X-Requested-With', 'Authorization'];
   private const HEADER_DIBUANG = ['x-frame-options', 'content-security-policy', 'transfer-encoding', 'connection',
@@ -33,6 +35,15 @@ class OntRemoteProxy
 
   public function __construct(private RemoteOntService $remote)
   {
+  }
+
+  /** Cookie billing yang tidak boleh sampai ke ONT (dan sebaliknya tidak boleh ditulis ONT). */
+  private function cookieBilling(string $nama): bool
+  {
+    return $nama === self::COOKIE
+      || $nama === (string) config('session.cookie')
+      || $nama === 'XSRF-TOKEN'
+      || str_starts_with($nama, 'remember_web_');
   }
 
   public function handle(Request $request, Closure $next): Response
@@ -78,8 +89,9 @@ class OntRemoteProxy
     $asal = "http://$ip";
     $header = array_filter(array_map(fn($h) => $request->headers->get($h), array_combine(self::HEADER_DITERUSKAN, self::HEADER_DITERUSKAN)));
     // Header Cookie mentah (bukan $_COOKIE yang sudah di-url-decode PHP), tanpa cookie remote
+    // dan tanpa cookie billing (sesi Laravel, XSRF, remember_web_*): ONT tidak boleh menerima sesi staf
     $cookieOnt = collect(explode(';', (string) $request->headers->get('Cookie')))->map(fn($c) => trim($c))
-      ->reject(fn($c) => $c === '' || str_starts_with($c, self::COOKIE . '='))->implode('; ');
+      ->reject(fn($c) => $c === '' || $this->cookieBilling(trim(explode('=', $c, 2)[0])))->implode('; ');
     if ($cookieOnt !== '') {
       $header['Cookie'] = $cookieOnt;
     }
@@ -87,8 +99,15 @@ class OntRemoteProxy
       $header['Referer'] = $asal . (parse_url($referer, PHP_URL_PATH) ?? '/');
     }
 
+    if ((int) $request->headers->get('Content-Length', 0) > self::MAKS_BODY) {
+      return $this->halaman('Permintaan terlalu besar', 'Isi permintaan melebihi batas yang diizinkan.', 413);
+    }
+
     $http = Http::withHeaders($header)->withoutRedirecting()->timeout(15)->withOptions(['decode_content' => true]);
     if (($isi = $request->getContent()) !== '') {
+      if (strlen($isi) > self::MAKS_BODY) {
+        return $this->halaman('Permintaan terlalu besar', 'Isi permintaan melebihi batas yang diizinkan.', 413);
+      }
       $http = $http->withBody($isi, $request->headers->get('Content-Type', 'application/x-www-form-urlencoded'));
     }
 
@@ -123,7 +142,7 @@ class OntRemoteProxy
         } catch (\InvalidArgumentException) {
           continue; // Set-Cookie rusak dari ONT: lewati, jangan jadi error 500
         }
-        if ($cookie->getName() !== self::COOKIE) { // ONT tidak boleh menimpa cookie sesi remote
+        if (!$this->cookieBilling($cookie->getName())) { // ONT tidak boleh menimpa cookie sesi remote/billing
           $balasan->headers->setCookie($cookie);
         }
       }

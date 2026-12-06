@@ -28,9 +28,26 @@ class UserService
     $this->modelRepo = $modelRepo;
   }
 
+
+  /**
+   * Buang kunci rahasia (password, secret, token) dari data sebelum masuk log.
+   */
+  private function redaksi(array $data): array
+  {
+    foreach ($data as $k => $v) {
+      if (is_string($k) && preg_match('/pass|secret|token/i', $k)) {
+        $data[$k] = '[disembunyikan]';
+      }
+    }
+    return $data;
+  }
   public function getAll()
   {
     return $this->modelRepo->getAll();
+  }
+  public function findPelanggan($id, array $with = [])
+  {
+    return $this->modelRepo->findPelanggan($id, $with);
   }
   public function find($id)
   {
@@ -69,7 +86,7 @@ class UserService
       DB::rollBack();
 
       Log::error('Gagal menambahkan Mikrotik: ' . $e->getMessage(), [
-        'data' => $data,
+        'data' => $this->redaksi($data),
         'trace' => $e->getTraceAsString()
       ]);
       return LamtimResponse::internalServerError('Gagal Tambahkan data.');
@@ -99,7 +116,7 @@ class UserService
 
       // Log error untuk debugging
       Log::error('Gagal menambahkan User dan Detail: ' . $e->getMessage(), [
-        'data_user' => $data_user,
+        'data_user' => $this->redaksi($data_user),
         'data_user_detail' => $data_user_detail,
         'trace' => $e->getTraceAsString()
       ]);
@@ -140,13 +157,13 @@ class UserService
       DB::rollBack();
 
       Log::error('Gagal pendaftaran pelanggan terpadu: ' . $e->getMessage(), [
-        'data_user'          => $data_user,
+        'data_user'          => $this->redaksi($data_user),
         'data_user_detail'   => $data_user_detail,
-        'data_user_mikrotik' => $data_user_mikrotik,
+        'data_user_mikrotik' => $this->redaksi($data_user_mikrotik),
         'trace'              => $e->getTraceAsString()
       ]);
 
-      return LamtimResponse::internalServerError('Gagal menyimpan data pelanggan: ' . $e->getMessage());
+      return LamtimResponse::internalServerError('Gagal menyimpan data pelanggan.');
     }
   }
   /**
@@ -172,7 +189,7 @@ class UserService
 
       // Log error untuk debugging
       Log::error('Gagal menambahkan User Mikrotik : ' . $e->getMessage(), [
-        'data_user' => $data,
+        'data_user' => $this->redaksi($data),
         'trace' => $e->getTraceAsString()
       ]);
 
@@ -207,7 +224,7 @@ class UserService
 
       // Log error untuk debugging
       Log::error('Gagal update User dan Detail: ' . $e->getMessage(), [
-        'data_user' => $data,
+        'data_user' => $this->redaksi($data),
         'data_user_detail' => $data_user_detail,
         'trace' => $e->getTraceAsString()
       ]);
@@ -226,7 +243,7 @@ class UserService
     } catch (Exception $e) {
       DB::rollBack();
       Log::error("Gagal mengupdate Mikrotik ID {$id}: " . $e->getMessage(), [
-        'data' => $data,
+        'data' => $this->redaksi($data),
         'trace' => $e->getTraceAsString()
       ]);
       return LamtimResponse::internalServerError('Gagal Update data.');
@@ -254,7 +271,7 @@ class UserService
 
       // Log error untuk debugging
       Log::error('Gagal update User Mikrotik : ' . $e->getMessage(), [
-        'data_user' => $data,
+        'data_user' => $this->redaksi($data),
         'trace' => $e->getTraceAsString()
       ]);
 

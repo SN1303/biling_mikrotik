@@ -13,28 +13,26 @@
 <script src="{{ asset('assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js') }}"></script>
 <script>
   // Bahasa bawaan semua tabel; halaman yang punya `language` sendiri tetap menimpa bagian yang ia isi
-  $.extend(true, $.fn.dataTable.defaults, {
+  if ($.fn.dataTable) $.extend(true, $.fn.dataTable.defaults, {
     language: {
+      emptyTable: 'Tidak ada data',
+      zeroRecords: 'Data tidak ditemukan',
+      processing: 'Memuat...',
       search: 'Cari:',
       lengthMenu: 'Tampilkan _MENU_ data',
       info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
-      infoEmpty: 'Tidak ada data',
-      infoFiltered: '(disaring dari _MAX_ data)',
-      zeroRecords: 'Tidak ada data yang cocok',
-      emptyTable: 'Belum ada data',
-      processing: 'Memuat...',
+      infoEmpty: '0 data',
+      infoFiltered: '(disaring dari _MAX_)',
       loadingRecords: 'Memuat...',
-      paginate: {
-        first: 'Pertama',
-        last: 'Terakhir',
-        previous: '<i class="mdi mdi-chevron-left" aria-label="Halaman sebelumnya"></i>',
-        next: '<i class="mdi mdi-chevron-right" aria-label="Halaman berikutnya"></i>'
-      }
+      paginate: { first: 'Awal', last: 'Akhir', next: '›', previous: '‹' }
     }
   });
 </script>
 <script src="{{asset('assets/vendor/libs/sweetalert2/sweetalert2.js')}}"></script>
 <script src="{{asset('assets/vendor/libs/toastr/toastr.js')}}"></script>
+<script>
+  if (typeof toastr !== 'undefined') { toastr.options.escapeHtml = true; }
+</script>
 <script src="{{asset('assets/vendor/libs/select2/select2.js')}}"></script>
 <!-- END: Page Vendor JS-->
 <!-- BEGIN: Theme JS-->

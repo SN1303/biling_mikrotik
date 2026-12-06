@@ -11,6 +11,7 @@ Route::prefix('tagihan')->as('tagihan.')->controller(TagihanController::class)->
     Route::get('/rekap', 'rekap')->name('rekap');
     Route::get('/generate', 'generate')->name('generate');
     Route::post('/generate-tagihan-bulanan', 'generateTagihanBulanan')->name('generate-tagihan-bulanan');
+    Route::get('/generate-pratinjau', 'pratinjauGenerate')->name('generate-pratinjau');
 
     // Pembatalan pembayaran hanya oleh Super Admin, Admin, Bendahara
     Route::post('/batal-pembayaran/{id}', 'batalPembayaran')->name('batal-pembayaran');

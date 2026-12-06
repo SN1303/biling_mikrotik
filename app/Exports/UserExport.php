@@ -102,7 +102,7 @@ class UserExport implements FromQuery, WithHeadings, WithMapping, WithStyles, Sh
     $detail = $row->user_detail;
     $mikrotik = $row->user_mikrotik;
 
-    return [
+    return array_map([$this, 'amanDariRumus'], [
       $no,
       $row->name,
       $row->wa,
@@ -148,7 +148,19 @@ class UserExport implements FromQuery, WithHeadings, WithMapping, WithStyles, Sh
       $mikrotik->status ?? '-',
       $row->isActive ? 'Aktif' : 'Nonaktif',
       Carbon::parse($row->created_at)->format('d-m-Y H:i:s'),
-    ];
+    ]);
+  }
+
+  /**
+   * Cegah formula injection: teks berawalan = + - @ (atau tab/CR) diberi awalan ' supaya Excel
+   * memperlakukannya sebagai teks. Angka murni (mis. koordinat negatif) dibiarkan.
+   */
+  private function amanDariRumus($nilai)
+  {
+    if (is_string($nilai) && $nilai !== '' && !is_numeric($nilai) && strpbrk($nilai[0], "=+-@	") !== false && $nilai !== '-') {
+      return "'" . $nilai;
+    }
+    return $nilai;
   }
 
   private function genderLabel($value)

@@ -22,7 +22,7 @@ class OntBelumTerhubungTest extends TestCase
   protected function setUp(): void
   {
     parent::setUp();
-    $this->assertSame('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
+    $this->assertStringStartsWith('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
     $this->withoutMiddleware(VerifyCsrfToken::class);
     config(['services.genieacs.url' => 'http://acs.test:7557']);
 

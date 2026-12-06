@@ -26,7 +26,11 @@ class MappingController extends Controller
   public function storeServer(Request $request)
   {
 
-    $data = $request->all();
+    // '00' / kosong = tidak dipilih
+    $data = [
+      'odp' => $request->input('odp') ?: '00',
+      'odc' => $request->input('odc') ?: '00',
+    ];
 
     // Cek validitas awal
     if ($data['odp'] === '00' && $data['odc'] === '00') {
@@ -36,11 +40,14 @@ class MappingController extends Controller
       ], 400);
     }
 
-    // Validasi hanya latitude dan longitude (yang pasti dikirim)
+    // Validasi: salah satu odp/odc wajib ada, koordinat harus angka dalam rentang valid
     $validated = $request->validate([
-      'latitude' => 'required',
-      'longitude' => 'required',
+      'odp' => 'required_without:odc|nullable|string',
+      'odc' => 'required_without:odp|nullable|string',
+      'latitude' => 'required|numeric|between:-90,90',
+      'longitude' => 'required|numeric|between:-180,180',
     ]);
+    $validated = \Illuminate\Support\Arr::only($validated, ['latitude', 'longitude']);
 
 
     if ($data['odp'] !== '00') {

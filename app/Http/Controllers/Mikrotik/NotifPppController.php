@@ -44,9 +44,19 @@ class NotifPppController extends Controller
     try {
       $n = $kerja($this->idMikrotik($id));
     } catch (\RuntimeException $e) {
-      return response()->json(['message' => $e->getMessage()], 503);
+      \Illuminate\Support\Facades\Log::error('Notif PPP: MikroTik tidak terjangkau: ' . $e->getMessage());
+      return response()->json(['message' => 'MikroTik tidak terjangkau atau menolak perintah. Coba lagi (detail di log server).'], 503);
     }
-    return response()->json(['message' => str_replace(':n', (string) $n, $pesan), 'jumlah' => $n]);
+    $pesanOk = str_replace(':n', (string) $n, $pesan);
+    if ($this->skrip->gagal) {
+      // Sebagian profile gagal: laporkan jelas supaya tidak dikira semuanya terpasang
+      return response()->json([
+        'message' => $pesanOk . ' GAGAL di profile: ' . implode(', ', $this->skrip->gagal) . '. Coba ulangi.',
+        'jumlah' => $n,
+        'gagal' => $this->skrip->gagal,
+      ], 207);
+    }
+    return response()->json(['message' => $pesanOk, 'jumlah' => $n]);
   }
 
   /** Pengaturan yang salah menghasilkan skrip yang tidak pernah sampai ke billing; tolak dulu. */

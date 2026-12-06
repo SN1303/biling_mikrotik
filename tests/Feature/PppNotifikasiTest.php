@@ -129,6 +129,26 @@ class PppNotifikasiTest extends TestCase
     $this->assertSame(1, substr_count($teks, 'Online  :')); // BAGOS tanpa log: baris Online tidak muncul
   }
 
+  public function test_html_ditolak_dikirim_ulang_teks_polos(): void
+  {
+    self::$telegram = [[['ok' => false, 'description' => "Bad Request: can't parse entities: x"], 400]];
+    $this->offline('RIZAL', 20);
+    $this->assertNotNull($this->jalankan());
+    $kedua = Http::recorded()[1][0];
+    $this->assertArrayNotHasKey('parse_mode', $kedua->data());
+    $this->assertStringNotContainsString('<b>', $kedua['text']);
+    $this->assertStringContainsString('RIZAL', $kedua['text']);
+    $this->assertSame(1, (int) $this->kol('RIZAL', 'ppp_dikabari'));
+  }
+
+  public function test_dikabari_lalu_diisolir_tidak_dilaporkan_pulih(): void
+  {
+    DB::table('lamtim_user_mikrotik_details')->where('id', $this->p['RIZAL'])
+      ->update(['ppp_online' => 1, 'ppp_dikabari' => 1, 'statusIsolir' => 1, 'ppp_offline_sejak' => now()->subMinutes(30)]);
+    $this->assertNull($this->jalankan());
+    $this->assertSame(0, (int) $this->kol('RIZAL', 'ppp_dikabari'));
+  }
+
   public function test_offline_tanpa_odp_tidak_error(): void
   {
     // Pelanggan tanpa ODP (idOdp null) harus masuk grup "Tanpa ODP", bukan memicu error Collection
@@ -303,7 +323,7 @@ class PppNotifikasiTest extends TestCase
     $jadwal = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events());
     $menit = fn($cmd) => $jadwal->first(fn($e) => str_contains($e->command ?? '', $cmd))->expiresAt;
     $this->assertSame(5, $menit('ppp:notifikasi'));
-    $this->assertSame(15, $menit('ppp:cocokkan'));
+    $this->assertSame(20, $menit('ppp:cocokkan'));
   }
   public function test_command_jalan(): void
   {

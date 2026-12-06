@@ -12,9 +12,9 @@ Route::prefix('area')->as('area.')->controller(AreaController::class)->group(fun
 
   // Custom routes untuk update dan delete yang sesuai dengan frontend
   Route::post('/{id}/update', 'update')->name('custom.update');
-  Route::delete('/{id}/delete', 'destroy')->name('custom.delete');
+  Route::delete('/{id}/delete', 'destroy')->name('custom.delete')->middleware('role:1,2');
 
   // Standard REST routes
   Route::put('/{id}', 'update')->name('update');
-  Route::delete('/{id}', 'destroy')->name('destroy');
+  Route::delete('/{id}', 'destroy')->name('destroy')->middleware('role:1,2');
 });

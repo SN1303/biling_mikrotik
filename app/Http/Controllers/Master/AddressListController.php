@@ -39,7 +39,7 @@ class AddressListController extends Controller
     public function pull(Request $request)
     {
         $request->validate([
-            'idMikrotik' => 'required|numeric'
+            'idMikrotik' => 'required|integer|exists:lamtim_mikrotiks,id'
         ]);
 
         try {
@@ -72,7 +72,7 @@ class AddressListController extends Controller
             Log::error('AddressList Pull Error: ' . $e->getMessage());
             return response()->json([
                 'success' => false, 
-                'message' => 'Terjadi kesalahan sistem: ' . $e->getMessage()
+                'message' => 'Terjadi kesalahan sistem. Coba lagi (detail di log server).'
             ], 500);
         }
     }

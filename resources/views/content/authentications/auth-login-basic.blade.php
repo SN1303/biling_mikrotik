@@ -32,6 +32,7 @@ $customizerHidden = 'customizer-hide';
     background: var(--kns-bg);
     color: var(--kns-text);
     overflow: hidden;
+    color-scheme: dark; /* teks bawaan input/autofill browser ikut terang */
   }
 
   /* ---- Brand aside (desktop) ---- */
@@ -116,7 +117,7 @@ $customizerHidden = 'customizer-hide';
     box-shadow: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
   }
-  .kns-login .form-control::placeholder { color: #64748b; }
+  .kns-login .form-control::placeholder { color: #64748b; -webkit-text-fill-color: #64748b; }
   .kns-login .form-control:focus {
     background: rgba(148, 163, 184, 0.09);
     border-color: var(--kns-accent);
@@ -188,8 +189,10 @@ $customizerHidden = 'customizer-hide';
 
   /* Browser surfaces */
   .kns-login ::selection { background: rgba(37, 99, 235, 0.35); color: #fff; }
-  .kns-login .form-control { caret-color: var(--kns-accent-2); }
+  .kns-login .form-control,
+  .kns-login .form-control:focus { caret-color: var(--kns-accent-2); -webkit-text-fill-color: var(--kns-text); }
   .kns-login input:-webkit-autofill,
+  .kns-login input:-webkit-autofill:hover,
   .kns-login input:-webkit-autofill:focus {
     -webkit-text-fill-color: var(--kns-text);
     -webkit-box-shadow: 0 0 0 1000px #121c32 inset;

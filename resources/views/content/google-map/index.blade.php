@@ -162,7 +162,7 @@
       loadMapData();
     } catch (error) {
       console.error('Error initializing Google Map:', error);
-      document.getElementById('google-map').innerHTML = '<div style="display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; padding: 20px; text-align: center;"><h4>Error Initializing Map</h4><p>' + error.message + '</p><p style="font-size: 12px; color: #666;">Please refresh the page or check your browser console.</p></div>';
+      document.getElementById('google-map').innerHTML = '<div style="display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; padding: 20px; text-align: center;"><h4>Error Initializing Map</h4><p>' + escHtml(error.message) + '</p><p style="font-size: 12px; color: #666;">Please refresh the page or check your browser console.</p></div>';
     }
   }
 
@@ -290,10 +290,10 @@
     // Create info window content
     const infoWindowContent = `
       <div class="info-window-content">
-        <h6>${infoData.nama}</h6>
-        <p><strong>Type:</strong> ${infoData.type}</p>
-        ${infoData.port ? `<p><strong>Port:</strong> ${infoData.port}</p>` : ''}
-        ${infoData.portSisa ? `<p><strong>Port Sisa:</strong> ${infoData.portSisa}</p>` : ''}
+        <h6>${escHtml(infoData.nama)}</h6>
+        <p><strong>Type:</strong> ${escHtml(infoData.type)}</p>
+        ${infoData.port ? `<p><strong>Port:</strong> ${escHtml(infoData.port)}</p>` : ''}
+        ${infoData.portSisa ? `<p><strong>Port Sisa:</strong> ${escHtml(infoData.portSisa)}</p>` : ''}
       </div>
     `;
 

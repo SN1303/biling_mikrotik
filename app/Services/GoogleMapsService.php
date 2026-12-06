@@ -4,6 +4,9 @@ namespace App\Services;
 
 class GoogleMapsService
 {
+    /** Batas ukuran respons yang dibaca saat melacak redirect */
+    private const MAKS_BYTE_RESPONS = 1048576;
+
     /**
      * Ekstrak Latitude dan Longitude dari input string (link Google Maps atau teks koordinat)
      * Mendukung:
@@ -156,21 +159,42 @@ class GoogleMapsService
                 return $coords;
             }
 
+            // Anti-SSRF: hanya host Google yang boleh diakses, dicek ulang di setiap lompatan redirect
+            if (!self::hostDiizinkan($currentUrl)) {
+                break;
+            }
+
             $ch = curl_init();
             curl_setopt($ch, CURLOPT_URL, $currentUrl);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
             curl_setopt($ch, CURLOPT_HEADER, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
             curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 4);
+            curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+            curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+            // Batasi ukuran respons (maks. 1 MB) supaya host yang dibuka tidak bisa menghabiskan memori
+            $buffer = '';
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, false);
+            curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($ch, $data) use (&$buffer) {
+                $buffer .= $data;
+                return strlen($buffer) > self::MAKS_BYTE_RESPONS ? 0 : strlen($data);
+            });
             curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36');
 
-            $response = curl_exec($ch);
+            curl_exec($ch);
+            $response = $buffer;
             $headerSize = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+            $errCurl = curl_errno($ch) ? curl_error($ch) : null;
             curl_close($ch);
 
             if (!$response) {
+                // Mis. error 60 (CA bundle SSL tidak ada di server): catat supaya tidak gagal diam-diam
+                if ($errCurl) {
+                    \Illuminate\Support\Facades\Log::warning('Ekstrak koordinat Google Maps gagal: ' . $errCurl);
+                }
                 break;
             }
 
@@ -180,7 +204,7 @@ class GoogleMapsService
             // Cek jika header Location berisi target redirect baru
             if (preg_match('/Location:\s*([^\r\n]+)/i', $headers, $locMatch)) {
                 $nextUrl = trim($locMatch[1]);
-                if (!str_starts_with($nextUrl, 'http')) {
+                if (!preg_match('#^https?://#i', $nextUrl)) {
                     $parts = parse_url($currentUrl);
                     $nextUrl = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? 'maps.google.com') . $nextUrl;
                 }
@@ -224,6 +248,30 @@ class GoogleMapsService
         }
 
         return ['lat' => null, 'lng' => null];
+    }
+
+    /**
+     * Anti-SSRF: hanya http/https ke host Google (maps.app.goo.gl, goo.gl, google.com, *.google.com).
+     */
+    private static function hostDiizinkan(string $url): bool
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+        $scheme = strtolower($parts['scheme'] ?? '');
+        $host = strtolower(rtrim($parts['host'] ?? '', '.'));
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+            return false;
+        }
+        if (isset($parts['port']) && !in_array((int) $parts['port'], [80, 443], true)) {
+            return false;
+        }
+        if (in_array($host, ['maps.app.goo.gl', 'goo.gl'], true)) {
+            return true;
+        }
+        // google.com / google.co.id beserta subdomainnya (short link dari HP Indonesia bisa ke google.co.id)
+        return (bool) preg_match('/(^|\.)google\.(com|co\.id)$/', $host);
     }
 
     /**

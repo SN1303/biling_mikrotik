@@ -26,7 +26,7 @@ class RemoteOntServiceTest extends TestCase
   protected function setUp(): void
   {
     parent::setUp();
-    $this->assertSame('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
+    $this->assertStringStartsWith('lamtim_biling_test', DB::connection()->getDatabaseName(), 'Tes harus memakai database tes');
     config(['services.genieacs.url' => 'http://acs.test:7557', 'services.genieacs.remote_host' => 'ont.test', 'cache.default' => 'array']);
     $this->staf = User::create(['name' => 'Teknisi', 'email' => 'tek@test', 'wa' => '1', 'password' => 'x', 'idRole' => 4, 'isActive' => 1]);
     Session::getHandler()->write(self::SID, 'x');

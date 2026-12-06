@@ -34,6 +34,19 @@ class BaseService
     }
   }
 
+  /**
+   * Buang kunci rahasia (password, secret, token) dari data sebelum masuk log.
+   */
+  protected function redaksi(array $data): array
+  {
+    foreach ($data as $k => $v) {
+      if (is_string($k) && preg_match('/pass|secret|token/i', $k)) {
+        $data[$k] = '[disembunyikan]';
+      }
+    }
+    return $data;
+  }
+
   public function getAll()
   {
     return $this->repo->getAll();
@@ -49,7 +62,7 @@ class BaseService
     } catch (Exception $e) {
       DB::rollBack();
       Log::error('Gagal menambahkan data: ' . $e->getMessage(), [
-        'data' => $data,
+        'data' => $this->redaksi($data),
         'trace' => $e->getTraceAsString()
       ]);
       return LamtimResponse::internalServerError('Gagal Tambahkan data.');
@@ -66,7 +79,7 @@ class BaseService
     } catch (Exception $e) {
       DB::rollBack();
       Log::error("Gagal mengupdate ID {$id}: " . $e->getMessage(), [
-        'data' => $data,
+        'data' => $this->redaksi($data),
         'trace' => $e->getTraceAsString()
       ]);
       return LamtimResponse::internalServerError('Gagal Update data.');
@@ -184,7 +197,7 @@ class BaseService
     } catch (Exception $e) {
       DB::rollBack();
       Log::error('Gagal menambahkan data dengan pengecekan stok: ' . $e->getMessage(), [
-        'data' => $data,
+        'data' => $this->redaksi($data),
         'trace' => $e->getTraceAsString()
       ]);
       return LamtimResponse::internalServerError('Gagal menambahkan data.');
@@ -364,7 +377,7 @@ class BaseService
     } catch (Exception $e) {
       DB::rollBack();
       Log::error('Gagal update data dengan pengecekan stok: ' . $e->getMessage(), [
-        'data' => $data,
+        'data' => $this->redaksi($data),
         'trace' => $e->getTraceAsString()
       ]);
       return LamtimResponse::internalServerError('Gagal memperbarui data.');

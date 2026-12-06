@@ -48,6 +48,9 @@ return [
     'online_menit' => (int) env('GENIEACS_ONLINE_MENIT', 10),
     // Subdomain untuk remote web ONT (mis. ont.domainmu.com). Kosong = remote mati.
     'remote_host' => env('GENIEACS_REMOTE_HOST', ''),
+    // Opsional: daftar CIDR IPv4 (pisah koma, mis. 10.10.0.0/16,100.64.0.0/10). Bila diisi, remote web ONT
+    // hanya boleh menuju IP di dalam rentang ini. Kosong = semua IP publik/LAN yang lolos filter bawaan.
+    'remote_cidr' => env('GENIEACS_REMOTE_CIDR', ''),
   ],
 
   // Bot Telegram untuk notifikasi (kosong = notifikasi mati)

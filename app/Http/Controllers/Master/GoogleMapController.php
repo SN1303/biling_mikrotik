@@ -13,6 +13,7 @@ use App\Models\Lamtim_area;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class GoogleMapController extends Controller
 {
@@ -53,8 +54,8 @@ class GoogleMapController extends Controller
     {
         $this->hanyaAdminUntukOlt($type);
         $request->validate([
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
         ]);
 
         $model = $this->resolveModel($type);
@@ -70,8 +71,8 @@ class GoogleMapController extends Controller
     {
         $request->validate([
             'route_waypoints' => 'nullable|array',
-            'route_waypoints.*.lat' => 'required|numeric',
-            'route_waypoints.*.lng' => 'required|numeric',
+            'route_waypoints.*.lat' => 'required|numeric|between:-90,90',
+            'route_waypoints.*.lng' => 'required|numeric|between:-180,180',
         ]);
 
         if (!in_array($type, ['odc', 'odp', 'client'])) {
@@ -124,8 +125,8 @@ class GoogleMapController extends Controller
         $validated = $request->validate([
             'nama' => 'required|string|max:255',
             'kode' => 'required|string|max:100',
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
             'ip' => 'nullable|string|max:50',
             'teknologi' => 'nullable|string',
             'port_pon' => 'nullable|integer|min:0',
@@ -137,7 +138,8 @@ class GoogleMapController extends Controller
             $olt = Lamtim_olt::create($validated);
             return response()->json(['success' => true, 'message' => 'OLT berhasil ditambahkan', 'data' => $olt]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+            Log::error('GoogleMap gagal menyimpan data: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal menyimpan data. Coba lagi.'], 500);
         }
     }
 
@@ -147,8 +149,8 @@ class GoogleMapController extends Controller
         $validated = $request->validate([
             'nama' => 'nullable|string|max:255',
             'kode' => 'nullable|string|max:100',
-            'latitude' => 'nullable|numeric',
-            'longitude' => 'nullable|numeric',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
             'ip' => 'nullable|string|max:50',
             'teknologi' => 'nullable|string',
             'port_pon' => 'nullable|integer|min:0',
@@ -216,8 +218,8 @@ class GoogleMapController extends Controller
         $validated = $request->validate([
             'nama' => 'required|string|max:255',
             'kode' => 'required|string|max:100',
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
             'port' => 'nullable|integer|min:0',
             'idOlt' => 'nullable|integer|exists:lamtim_olts,id',
             'idOdc' => 'nullable|integer|exists:lamtim_odcs,id',
@@ -251,7 +253,8 @@ class GoogleMapController extends Controller
 
             return response()->json(['success' => true, 'message' => 'ODC berhasil ditambahkan', 'data' => $odc]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+            Log::error('GoogleMap gagal menyimpan data: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal menyimpan data. Coba lagi.'], 500);
         }
     }
 
@@ -261,11 +264,11 @@ class GoogleMapController extends Controller
         $validated = $request->validate([
             'nama' => 'nullable|string|max:255',
             'kode' => 'nullable|string|max:100',
-            'latitude' => 'nullable|numeric',
-            'longitude' => 'nullable|numeric',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
             'port' => 'nullable|integer|min:0',
-            'idOlt' => 'nullable|integer',
-            'idOdc' => 'nullable|integer',
+            'idOlt' => 'nullable|integer|exists:lamtim_olts,id',
+            'idOdc' => 'nullable|integer|exists:lamtim_odcs,id',
             'portOlt' => 'nullable|integer|min:0',
             'keterangan' => 'nullable|string',
         ]);
@@ -377,8 +380,8 @@ class GoogleMapController extends Controller
         $validated = $request->validate([
             'nama' => 'required|string|max:255',
             'kode' => 'required|string|max:100',
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
             'port' => 'nullable|integer|min:0',
             'tipe' => 'nullable|string',
             'idOdc' => 'nullable|integer|exists:lamtim_odcs,id',
@@ -441,7 +444,8 @@ class GoogleMapController extends Controller
             return response()->json(['success' => true, 'message' => 'ODP berhasil ditambahkan', 'data' => $odp]);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['success' => false, 'message' => 'Gagal: ' . $e->getMessage()], 500);
+            Log::error('GoogleMap gagal menyimpan ODP: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => 'Gagal menyimpan data. Coba lagi.'], 500);
         }
     }
 
@@ -451,18 +455,31 @@ class GoogleMapController extends Controller
         $validated = $request->validate([
             'nama' => 'nullable|string|max:255',
             'kode' => 'nullable|string|max:100',
-            'latitude' => 'nullable|numeric',
-            'longitude' => 'nullable|numeric',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
             'port' => 'nullable|integer|min:0',
             'tipe' => 'nullable|string',
-            'idOdc' => 'nullable|integer',
-            'idOdp' => 'nullable|integer',
+            'idOdc' => 'nullable|integer|exists:lamtim_odcs,id',
+            'idOdp' => 'nullable|integer|exists:lamtim_odps,id',
             'portOdc' => 'nullable|integer|min:0',
             'fo_a' => 'nullable|integer|min:0',
             'fo_b' => 'nullable|integer|min:0',
             'kabel' => 'nullable|string',
             'keterangan' => 'nullable|string',
         ]);
+
+        // Parent ODC atau parent ODP (estafet), tidak boleh keduanya; ODP tidak boleh jadi parent dirinya sendiri / membentuk loop
+        if (!empty($validated['idOdc']) && !empty($validated['idOdp'])) {
+            return response()->json(['success' => false, 'message' => 'Pilih salah satu: Parent ODC atau Parent ODP (Estafet), tidak boleh keduanya'], 422);
+        }
+        if (!empty($validated['idOdp'])) {
+            if ((int) $validated['idOdp'] === (int) $id) {
+                return response()->json(['success' => false, 'message' => 'ODP tidak bisa menjadi parent dirinya sendiri'], 422);
+            }
+            if ($this->odpWouldCreateLoop($id, $validated['idOdp'])) {
+                return response()->json(['success' => false, 'message' => 'Tidak bisa set parent, akan menyebabkan loop hierarki'], 422);
+            }
+        }
 
         if (isset($validated['port'])) {
             $currentUsed = $odp->port - $odp->portSisa;
@@ -471,6 +488,20 @@ class GoogleMapController extends Controller
 
         $odp->update($validated);
         return response()->json(['success' => true, 'message' => 'ODP berhasil diupdate', 'data' => $odp]);
+    }
+
+    private function odpWouldCreateLoop($odpId, $parentId): bool
+    {
+        $visited = [];
+        $current = $parentId;
+        while ($current) {
+            if ($current == $odpId) return true;
+            if (in_array($current, $visited)) return true;
+            $visited[] = $current;
+            $parent = Lamtim_odp::find($current);
+            $current = $parent ? $parent->idOdp : null;
+        }
+        return false;
     }
 
     public function deleteODP($id)
@@ -524,8 +555,8 @@ class GoogleMapController extends Controller
         $validated = $request->validate([
             'type' => 'required|string|in:olt,odc,odp,client',
             'id' => 'required|integer',
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
         ]);
         $this->hanyaAdminUntukOlt($validated['type']);
 
@@ -552,8 +583,8 @@ class GoogleMapController extends Controller
             'address' => 'nullable|string|max:500',
             'code_area' => 'required|string|max:10|unique:lamtim_areas,code_area',
             'coordinates' => 'required|array|min:3',
-            'coordinates.*.lat' => 'required|numeric',
-            'coordinates.*.lng' => 'required|numeric',
+            'coordinates.*.lat' => 'required|numeric|between:-90,90',
+            'coordinates.*.lng' => 'required|numeric|between:-180,180',
             'color' => 'nullable|string|max:7',
         ], self::PESAN_AREA_GANDA);
         // Kolom address NOT NULL dan color punya default di tabel; form boleh mengosongkan keduanya
@@ -574,8 +605,8 @@ class GoogleMapController extends Controller
             'address' => 'nullable|string|max:500',
             'code_area' => 'nullable|string|max:10|unique:lamtim_areas,code_area,' . $decryptedId,
             'coordinates' => 'nullable|array|min:3',
-            'coordinates.*.lat' => 'required|numeric',
-            'coordinates.*.lng' => 'required|numeric',
+            'coordinates.*.lat' => 'required|numeric|between:-90,90',
+            'coordinates.*.lng' => 'required|numeric|between:-180,180',
             'color' => 'nullable|string|max:7',
         ], self::PESAN_AREA_GANDA);
         if (array_key_exists('address', $validated)) {
@@ -589,6 +620,11 @@ class GoogleMapController extends Controller
     public function deleteArea($id)
     {
         $decryptedId = decrypt($id);
+        // FK user_details.idArea ON DELETE CASCADE: menghapus area ikut menghapus data pelanggannya
+        $dipakai = \App\Models\Lamtim_user_details::where('idArea', $decryptedId)->count();
+        if ($dipakai > 0) {
+            return response()->json(['success' => false, 'message' => "Area masih dipakai {$dipakai} pelanggan. Pindahkan pelanggannya ke area lain dulu."], 422);
+        }
         Lamtim_area::findOrFail($decryptedId)->delete();
         return response()->json(['success' => true, 'message' => 'Area berhasil dihapus']);
     }

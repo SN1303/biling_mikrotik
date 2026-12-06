@@ -105,8 +105,8 @@
     letter-spacing: 0.5px;
   }
   .status-badge.isolir {
-    background: rgba(255, 62, 29, 0.12);
-    color: #ff3e1d;
+    background: rgba(255, 171, 0, 0.16);
+    color: #ffab00;
   }
   .status-badge.aktif {
     background: rgba(113, 221, 55, 0.12);
@@ -392,8 +392,8 @@ $(document).ready(function() {
       text: "User akan di-disconnect dan tidak bisa akses internet.",
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "YA, ISOLIR!",
-      cancelButtonText: "BATAL",
+      confirmButtonText: "Ya, isolir",
+      cancelButtonText: "Batal",
       buttonsStyling: false,
       customClass: { confirmButton: "btn btn-danger me-2", cancelButton: "btn btn-outline-secondary" }
     }).then((result) => {
@@ -412,8 +412,8 @@ $(document).ready(function() {
       text: "User akan bisa mengakses internet kembali.",
       icon: "question",
       showCancelButton: true,
-      confirmButtonText: "YA, AKTIFKAN!",
-      cancelButtonText: "BATAL",
+      confirmButtonText: "Ya, aktifkan",
+      cancelButtonText: "Batal",
       buttonsStyling: false,
       customClass: { confirmButton: "btn btn-success me-2", cancelButton: "btn btn-outline-secondary" }
     }).then((result) => {
@@ -495,7 +495,7 @@ function renderUsers() {
   users.forEach(user => {
     const isIsolir = user.status_isolir == 1;
     const isSelected = selectedUsers.includes(user.id);
-    const initial = user.name.charAt(0).toUpperCase();
+    const initial = escHtml(String(user.name || "").charAt(0).toUpperCase());
 
     html += `
       <div class="user-card card ${isIsolir ? 'isolir-status' : 'aktif-status'} ${isSelected ? 'selected' : ''}" data-id="${user.id}">
@@ -506,39 +506,39 @@ function renderUsers() {
             <div class="flex-grow-1 min-width-0">
               <div class="d-flex justify-content-between align-items-start mb-2">
                 <div>
-                  <div class="user-name">${user.name}</div>
+                  <div class="user-name">${escHtml(user.name)}</div>
                   <div class="user-meta">
-                    <i class="mdi mdi-phone me-1"></i>${user.wa || '-'}
+                    <i class="mdi mdi-phone me-1"></i>${escHtml(user.wa || "-")}
                   </div>
                 </div>
                 <span class="status-badge ${isIsolir ? 'isolir' : 'aktif'}">
-                  ${isIsolir ? 'Isolir' : 'Aktif'}
+                  ${isIsolir ? '<i class="mdi mdi-lock-outline me-1"></i>Isolir' : 'Aktif'}
                 </span>
               </div>
               <div class="row g-2 mb-3">
                 <div class="col-6">
                   <small class="text-muted d-block">PPPoE</small>
-                  <strong class="text-dark" style="font-size: 12px;">${user.pppoe_username}</strong>
+                  <strong class="text-dark" style="font-size: 12px;">${escHtml(user.pppoe_username)}</strong>
                 </div>
                 <div class="col-6">
                   <small class="text-muted d-block">Mikrotik</small>
-                  <strong class="text-dark" style="font-size: 12px;">${user.mikrotik_nama}</strong>
+                  <strong class="text-dark" style="font-size: 12px;">${escHtml(user.mikrotik_nama)}</strong>
                 </div>
                 <div class="col-6">
                   <small class="text-muted d-block">Paket</small>
-                  <strong class="text-dark" style="font-size: 12px;">${user.paket}</strong>
+                  <strong class="text-dark" style="font-size: 12px;">${escHtml(user.paket)}</strong>
                 </div>
                 <div class="col-6">
                   <small class="text-muted d-block">Kategori</small>
-                  <strong class="text-dark" style="font-size: 12px;">${user.kategori}</strong>
+                  <strong class="text-dark" style="font-size: 12px;">${escHtml(user.kategori)}</strong>
                 </div>
               </div>
               <div class="d-flex gap-2">
                 ${isIsolir ?
-                  `<button class="btn btn-aktifkan btn-action flex-grow-1" onclick="aktifkanUser(${user.id}, '${user.name}')">
+                  `<button class="btn btn-aktifkan btn-action flex-grow-1" data-action="aktifkan" data-id="${escHtml(user.id)}" data-name="${escHtml(user.name)}">
                     <i class="mdi mdi-check-circle me-1"></i>Aktifkan
                   </button>` :
-                  `<button class="btn btn-isolir btn-action flex-grow-1" onclick="isolirUser(${user.id}, '${user.name}')">
+                  `<button class="btn btn-isolir btn-action flex-grow-1" data-action="isolir" data-id="${escHtml(user.id)}" data-name="${escHtml(user.name)}">
                     <i class="mdi mdi-close-circle me-1"></i>Isolir
                   </button>`
                 }
@@ -649,14 +649,20 @@ function goToPage(page) {
   loadData();
 }
 
+// Delegated handler: nama dibaca dari data-name (aman untuk apostrof/HTML)
+$(document).on("click", "button[data-action]", function() {
+  const id = $(this).data("id"), name = String($(this).attr("data-name") || "");
+  if ($(this).data("action") === "aktifkan") aktifkanUser(id, name); else isolirUser(id, name);
+});
+
 function isolirUser(userId, userName) {
   Swal.fire({
-    title: `Isolir ${userName}?`,
+    title: `Isolir ${escHtml(userName)}?`,
     text: "User akan di-disconnect dan tidak bisa akses internet.",
     icon: "warning",
     showCancelButton: true,
-    confirmButtonText: "YA, ISOLIR!",
-    cancelButtonText: "BATAL",
+    confirmButtonText: "Ya, isolir",
+    cancelButtonText: "Batal",
     buttonsStyling: false,
     customClass: { confirmButton: "btn btn-danger me-2", cancelButton: "btn btn-outline-secondary" }
   }).then((result) => {
@@ -668,12 +674,12 @@ function isolirUser(userId, userName) {
 
 function aktifkanUser(userId, userName) {
   Swal.fire({
-    title: `Aktifkan ${userName}?`,
+    title: `Aktifkan ${escHtml(userName)}?`,
     text: "User akan bisa mengakses internet kembali.",
     icon: "question",
     showCancelButton: true,
-    confirmButtonText: "YA, AKTIFKAN!",
-    cancelButtonText: "BATAL",
+    confirmButtonText: "Ya, aktifkan",
+    cancelButtonText: "Batal",
     buttonsStyling: false,
     customClass: { confirmButton: "btn btn-success me-2", cancelButton: "btn btn-outline-secondary" }
   }).then((result) => {
@@ -740,7 +746,15 @@ function bulkAction(action, userIds) {
     success: function(response) {
       hideLoading();
       if (!response.error) {
-        toastr.success(response.message);
+        // Sebagian/semua gagal (mis. router mati): tampilkan sebagai peringatan beserta alasannya
+        const d = response.data || {};
+        const gagal = Number(d.failed ?? response.failed ?? 0);
+        const alasan = d.errors || response.errors || [];
+        if (gagal > 0) {
+          toastr.warning(response.message + (alasan.length ? ' | ' + alasan.slice(0, 5).join(' | ') : ''));
+        } else {
+          toastr.success(response.message);
+        }
         selectedUsers = [];
         $('#selectAll').prop('checked', false);
         updateBulkActionBar();
@@ -759,7 +773,7 @@ function bulkAction(action, userIds) {
 function showError(message) {
   $('#usersContainer').html(`
     <div class="alert alert-danger">
-      <i class="mdi mdi-alert-circle me-2"></i>${message}
+      <i class="mdi mdi-alert-circle me-2"></i>${escHtml(message)}
     </div>
   `);
 }

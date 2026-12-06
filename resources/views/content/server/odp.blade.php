@@ -90,9 +90,11 @@
                     data-odp-parent="${row.idOdp || ''}">
                     <i class="mdi mdi-pencil-outline me-1"></i> Edit
                   </a>
-                   <a class="dropdown-item btn-delete text-danger fw-bold" href="javascript:void(0);" data-id="${data}">
+@if(auth()->user()->hasRole(1, 2))
+                   <a class="dropdown-item btn-delete text-danger fw-bold" href="javascript:void(0);" data-id="${data}" data-nama="${escSekali(row.nama)}">
                     <i class="mdi mdi-trash-can-outline me-1"></i> Delete
                   </a>
+@endif
                 </div>
               </div>
             `;
@@ -108,7 +110,7 @@
           render: function() {
             return ''
           }
-        }],
+        }, { targets: [3, 12], responsivePriority: 1 }, { targets: [2, 4, 5, 6, 7, 8, 9], responsivePriority: 100 }, { targets: [10], responsivePriority: 1000 }, { targets: [11], responsivePriority: 10000 }],
 
         destroy: !0,
         dom: '<"card-header flex-column flex-md-row"<"head-label text-center"><"dt-action-buttons text-end pt-3 pt-md-0"B>>' +
@@ -138,7 +140,7 @@
           details: {
             display: $.fn.dataTable.Responsive.display.modal({
               header: function (e) {
-                return "Details of " + e.data().nama;
+                return "Rincian " + escSekali(e.data().nama);
               }
             }),
             type: "column",
@@ -204,20 +206,9 @@
     });
     $(document).on('click', '.btn-delete', function () {
       const id = $(this).data('id'); // ID terenkripsi
+      const nama = $(this).data('nama');
 
-      Swal.fire({
-        title: "Yakin ingin menghapus?",
-        text: "Data yang dihapus tidak dapat dikembalikan!",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "YA, HAPUS!",
-        cancelButtonText: "BATAL",
-        buttonsStyling: false,
-        customClass: {
-          confirmButton: "btn btn-primary me-2",
-          cancelButton: "btn btn-outline-danger"
-        }
-      }).then((result) => {
+      konfirmasiHapus('Yakin ingin menghapus?', `Hapus ODP "${nama}"? Data tidak bisa dikembalikan.`).then((result) => {
         if (result.isConfirmed) {
           $.ajax({
             url: `/odp/${id}`,
@@ -227,7 +218,7 @@
             },
             success: function (response) {
               // TOASTR SUCCESS
-              toastr.options = {
+              toastr.options = { escapeHtml: true,
                 closeButton: true,
                 progressBar: true,
                 positionClass: "toast-top-right",
@@ -237,9 +228,9 @@
 
               table.ajax.reload(null, false); // false untuk tidak reset ke halaman pertama
             },
-            error: function () {
+            error: function (xhr) {
               // TOASTR ERROR
-              toastr.options = {
+              toastr.options = { escapeHtml: true,
                 closeButton: true,
                 progressBar: true,
                 positionClass: "toast-top-right",
@@ -472,7 +463,7 @@
       </div>
 
       <div class="col-sm-12">
-        <button type="submit" class="btn btn-primary data-submit me-sm-3 me-1">Submit</button>
+        <button type="submit" class="btn btn-primary data-submit me-sm-3 me-1">Simpan</button>
         <button type="reset" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">Cancel</button>
       </div>
     </form>

@@ -55,12 +55,12 @@ function loadPppoeUsers(idMikrotik) {
       if (!response.error) {
         renderPppoeTable(response.data, idMikrotik);
       } else {
-        $('#pppoe-container').html(`<div class="alert alert-danger"><i class="mdi mdi-alert-circle me-1"></i>${response.message}</div>`);
+        $('#pppoe-container').html(`<div class="alert alert-danger"><i class="mdi mdi-alert-circle me-1"></i>${escHtml(response.message)}</div>`);
       }
     },
     error: function(xhr) {
       const msg = xhr.responseJSON?.message || 'Gagal memuat data PPPoE.';
-      $('#pppoe-container').html(`<div class="alert alert-danger"><i class="mdi mdi-alert-circle me-1"></i>${msg}</div>`);
+      $('#pppoe-container').html(`<div class="alert alert-danger"><i class="mdi mdi-alert-circle me-1"></i>${escHtml(msg)}</div>`);
     }
   });
 }
@@ -80,22 +80,22 @@ function renderPppoeTable(users, idMikrotik) {
   users.forEach(function(user, index) {
     const isDisabled = user.disabled === 'true' || user.disabled === true;
     const statusBadge = isDisabled
-      ? '<span class="badge bg-danger">Disabled</span>'
-      : '<span class="badge bg-success">Enabled</span>';
+      ? '<span class="badge bg-label-secondary" title="Secret PPPoE dinonaktifkan di MikroTik">Nonaktif</span>'
+      : '<span class="badge bg-label-success">Aktif</span>';
     const actionBtn = isDisabled
-      ? `<button class="btn btn-sm btn-success btn-enable" data-mikrotik="${idMikrotik}" data-username="${user.name}">
+      ? `<button class="btn btn-sm btn-success btn-enable" data-mikrotik="${escHtml(idMikrotik)}" data-username="${escHtml(user.name)}">
            <i class="mdi mdi-play-circle-outline me-1"></i>Enable
          </button>`
-      : `<button class="btn btn-sm btn-danger btn-disable" data-mikrotik="${idMikrotik}" data-username="${user.name}">
+      : `<button class="btn btn-sm btn-danger btn-disable" data-mikrotik="${escHtml(idMikrotik)}" data-username="${escHtml(user.name)}">
            <i class="mdi mdi-stop-circle-outline me-1"></i>Disable
          </button>`;
 
     rows += `<tr>
       <td>${index + 1}</td>
-      <td><strong>${user.name || '-'}</strong></td>
-      <td>${user.profile || '-'}</td>
+      <td><strong>${escHtml(user.name || "-")}</strong></td>
+      <td>${escHtml(user.profile || "-")}</td>
       <td>${statusBadge}</td>
-      <td><small class="text-muted">${user.comment || '-'}</small></td>
+      <td><small class="text-muted">${escHtml(user.comment || "-")}</small></td>
       <td>${actionBtn}</td>
     </tr>`;
   });
@@ -103,13 +103,22 @@ function renderPppoeTable(users, idMikrotik) {
   const html = `
   <div class="row mb-3">
     <div class="col-auto">
-      <span class="badge bg-primary fs-6">Total: ${total}</span>
+      <div class="card shadow-none border"><div class="card-body py-2 px-3 d-flex align-items-center gap-2">
+        <span class="rounded-circle bg-label-primary p-1"><i class="mdi mdi-account-group mdi-20px"></i></span>
+        <div><h5 class="mb-0">${total}</h5><small class="text-muted">Total</small></div>
+      </div></div>
     </div>
     <div class="col-auto">
-      <span class="badge bg-success fs-6">Enabled: ${enabled}</span>
+      <div class="card shadow-none border"><div class="card-body py-2 px-3 d-flex align-items-center gap-2">
+        <span class="rounded-circle bg-label-success p-1"><i class="mdi mdi-check-circle-outline mdi-20px"></i></span>
+        <div><h5 class="mb-0">${enabled}</h5><small class="text-muted">Aktif</small></div>
+      </div></div>
     </div>
     <div class="col-auto">
-      <span class="badge bg-danger fs-6">Disabled: ${disabled}</span>
+      <div class="card shadow-none border" title="Secret PPPoE dinonaktifkan di MikroTik"><div class="card-body py-2 px-3 d-flex align-items-center gap-2">
+        <span class="rounded-circle bg-label-secondary p-1"><i class="mdi mdi-cancel mdi-20px"></i></span>
+        <div><h5 class="mb-0">${disabled}</h5><small class="text-muted">Nonaktif</small></div>
+      </div></div>
     </div>
   </div>
   <div class="table-responsive">
@@ -150,12 +159,12 @@ $(document).on('click', '.btn-disable', function() {
   const idMikrotik = btn.data('mikrotik');
 
   Swal.fire({
-    title: `Disable ${username}?`,
+    title: `Disable ${escHtml(username)}?`,
     text: "User akan di-disconnect dan tidak bisa login PPPoE.",
     icon: "warning",
     showCancelButton: true,
-    confirmButtonText: "YA, DISABLE!",
-    cancelButtonText: "BATAL",
+    confirmButtonText: "Ya, nonaktifkan",
+    cancelButtonText: "Batal",
     buttonsStyling: false,
     customClass: {
       confirmButton: "btn btn-danger me-2",

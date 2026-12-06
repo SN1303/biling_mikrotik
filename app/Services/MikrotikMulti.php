@@ -124,7 +124,7 @@ class MikrotikMulti
 
       Log::debug('Perintah ke Mikrotik:', [
         'command' => $command,
-        'filters' => $filters
+        'filters' => self::redaksi($filters)
       ]);
 
       return $client->query($query)->read();
@@ -133,11 +133,22 @@ class MikrotikMulti
 
       Log::error('Gagal menjalankan command API Mikrotik.', [
         'command' => $command,
-        'filters' => $filters,
+        'filters' => self::redaksi($filters),
         'message' => $e->getMessage(),
       ]);
 
       return null;
     }
+  }
+
+  /** Samarkan nilai rahasia (password/pass/secret) sebelum masuk log */
+  private static function redaksi(array $filters): array
+  {
+    foreach ($filters as $key => $value) {
+      if (in_array(strtolower((string) $key), ['password', 'pass', 'secret'], true)) {
+        $filters[$key] = '***';
+      }
+    }
+    return $filters;
   }
 }

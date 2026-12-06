@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Mikrotik;
 
 use App\Http\Controllers\Controller;
 use App\Models\Lamtim_odc;
+use App\Models\Lamtim_odp;
+use App\Models\Lamtim_user_mikrotik_details;
+use App\SendRespon\LamtimResponse;
 use App\Services\BaseService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -32,7 +35,7 @@ class OdcController extends Controller
   {
 
     $validated = $request->validate([
-      'olt' => 'required|string',
+      'olt' => 'required|string|exists:lamtim_olts,id',
       'nama' => 'required|string|max:255',
       'kode' => 'required|string|max:255|unique:lamtim_odcs,kode',
       'port' => 'required|numeric',
@@ -59,9 +62,9 @@ class OdcController extends Controller
   public function update(Request $request, string $id)
   {
     $validated = $request->validate([
-      'olt' => 'required|string',
+      'olt' => 'required|string|exists:lamtim_olts,id',
       'nama' => 'required|string|max:255',
-      'kode' => 'required|string|max:255',
+      'kode' => 'required|string|max:255|unique:lamtim_odcs,kode,' . $this->idDari($id),
       'port' => 'required|numeric',
       'sisa' => 'required|numeric',
       'portolt' => 'required|numeric',
@@ -86,8 +89,33 @@ class OdcController extends Controller
    */
   public function destroy(string $id)
   {
+    $idOdc = $this->idDari($id);
+    if (!$idOdc) {
+      return LamtimResponse::badRequest('ID tidak valid.');
+    }
+    // Sama dengan GoogleMapController::deleteODC
+    $child = Lamtim_odc::where('idOdc', $idOdc)->count();
+    $odp = Lamtim_odp::where('idOdc', $idOdc)->count();
+    $pelanggan = Lamtim_user_mikrotik_details::where('idOdc', $idOdc)->count();
+    if ($child > 0 || $odp > 0 || $pelanggan > 0) {
+      $bagian = [];
+      if ($child > 0) $bagian[] = "{$child} ODC turunan";
+      if ($odp > 0) $bagian[] = "{$odp} ODP";
+      if ($pelanggan > 0) $bagian[] = "{$pelanggan} pelanggan";
+      return LamtimResponse::badRequest('ODC tidak bisa dihapus, masih ada ' . implode(', ', $bagian) . ' yang terhubung.');
+    }
     return $this->service->deleteByEncryptedId($id);
   }
+  /** ID terenkripsi dari route -> int, null bila tidak valid */
+  private function idDari(string $id): ?int
+  {
+    try {
+      return (int) decrypt($id);
+    } catch (\Throwable $e) {
+      return null;
+    }
+  }
+
   public function json(Request $request)
   {
     \App\Services\PortUsageService::recalculateAll();

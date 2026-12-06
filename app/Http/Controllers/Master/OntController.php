@@ -21,6 +21,7 @@ use Illuminate\Validation\ValidationException;
 class OntController extends Controller
 {
   private const PESAN_BELUM_DIATUR = 'GenieACS belum diatur. Isi GENIEACS_URL di file .env.';
+  private const PESAN_TIDAK_TERJANGKAU = 'GenieACS tidak terjangkau. Coba lagi beberapa saat, atau periksa server GenieACS.';
   private const PESAN_ANTRI = 'ONT tidak merespons; perintah akan dijalankan saat ONT online lagi.';
 
   public function __construct(private GenieAcsService $acs, private RemoteOntService $remote)
@@ -41,7 +42,8 @@ class OntController extends Controller
       }
       $tiket = $this->remote->buatTiket($request->user(), $request->session()->getId(), $hasil['ont']);
     } catch (GenieAcsTidakTerjangkau $e) {
-      return response()->json(['message' => $e->getMessage()], 503);
+      Log::warning('ONT remote: GenieACS tidak terjangkau', ['galat' => $e->getMessage()]);
+      return response()->json(['message' => self::PESAN_TIDAK_TERJANGKAU], 503);
     } catch (\DomainException $e) {
       return response()->json(['message' => $e->getMessage()], 422);
     }
@@ -148,7 +150,8 @@ class OntController extends Controller
       $status = $kerja($hasil['ont'], $pelanggan);
     } catch (GenieAcsTidakTerjangkau $e) {
       $status = 'gagal';
-      $pesanGagal = $e->getMessage();
+      $pesanGagal = self::PESAN_TIDAK_TERJANGKAU;
+      Log::warning("ONT $aksi: GenieACS tidak terjangkau", ['galat' => $e->getMessage()]);
     }
 
     Log::info("ONT $aksi", $catatan + [
@@ -238,6 +241,6 @@ class OntController extends Controller
     } catch (\Throwable) {
       abort(404);
     }
-    return User::with('user_mikrotik')->findOrFail($idUser);
+    return User::with('user_mikrotik')->where('idRole', 5)->findOrFail($idUser);
   }
 }

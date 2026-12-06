@@ -38,7 +38,8 @@ class GenieAcsService
 
   /**
    * Cari ONT milik pelanggan: lewat SN tersimpan, atau lewat username PPPoE.
-   * Hasil PPPoE yang tepat satu langsung disimpan SN-nya ke ont_sn.
+   * Hasil PPPoE yang tepat satu hanya disarankan (status kandidat); SN baru disimpan setelah staf
+   * menekan "Hubungkan" (OntController::hubungkan). GET tidak boleh menulis ke database.
    *
    * @return array{status:'terhubung',ont:array}|array{status:'kandidat',kandidat:list<array>}|array{status:'belum'}
    */
@@ -61,16 +62,10 @@ class GenieAcsService
     }
 
     $ont = $this->devices(['VirtualParameters.pppoeUsername' => $client->namaMikrotikUser]);
-    // Lebih dari satu ONT, atau SN-nya sudah milik pelanggan lain: jangan hubungkan otomatis.
-    // Pilihan lewat "Hubungkan" meminta konfirmasi sebelum memindahkan SN.
-    $milikLain = count($ont) === 1 && Lamtim_user_mikrotik_details::where('ont_sn', $ont[0]['sn'])
-      ->where('id', '!=', $client->id)->exists();
-    if (count($ont) > 1 || $milikLain) {
+    // Tidak pernah menghubungkan otomatis: satu ONT yang cocok pun hanya jadi saran (kandidat) dan
+    // baru tersimpan lewat "Hubungkan", yang juga meminta konfirmasi bila SN-nya milik pelanggan lain.
+    if ($ont) {
       return ['status' => 'kandidat', 'kandidat' => $ont];
-    }
-    if (count($ont) === 1) {
-      $client->update(['ont_sn' => $ont[0]['sn']]);
-      return ['status' => 'terhubung', 'ont' => $ont[0]];
     }
     return ['status' => 'belum'];
   }

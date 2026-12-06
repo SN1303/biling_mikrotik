@@ -39,11 +39,12 @@ class SyncController extends Controller
             return null;
         } catch (\Throwable $e) {
             $pesan = $e->getMessage();
+            Log::error("Sync: gagal login/konek MikroTik ID {$idMikrotik}: " . $pesan);
             if (stripos($pesan, 'user name or password') !== false) {
                 return "Login ke MikroTik \"{$mikrotik->nama}\" ({$mikrotik->ip}) ditolak: username/password salah. " .
                     'Perbarui di menu Jaringan → MikroTik → Server MikroTik.';
             }
-            return "Tidak bisa terhubung ke MikroTik \"{$mikrotik->nama}\" ({$mikrotik->ip}:{$mikrotik->port}): {$pesan}";
+            return "Tidak bisa terhubung ke MikroTik \"{$mikrotik->nama}\" ({$mikrotik->ip}:{$mikrotik->port}). Periksa IP, port, dan jaringan (detail di log server).";
         }
     }
 
@@ -77,7 +78,8 @@ class SyncController extends Controller
                 'data' => $kategoris
             ]);
         } catch (\Exception $e) {
-            return response()->json(['status' => false, 'message' => $e->getMessage()]);
+            Log::error('Sync gagal: ' . $e->getMessage());
+            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
         }
     }
 
@@ -157,7 +159,8 @@ class SyncController extends Controller
 
             return response()->json(['status' => true, 'message' => $pesan]);
         } catch (\Exception $e) {
-            return response()->json(['status' => false, 'message' => $e->getMessage()]);
+            Log::error('Sync gagal: ' . $e->getMessage());
+            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
         }
     }
 
@@ -214,7 +217,8 @@ class SyncController extends Controller
                 'message' => "Berhasil sinkronisasi $countPool IP Pool dan $countAddr Address List."
             ]);
         } catch (\Exception $e) {
-            return response()->json(['status' => false, 'message' => $e->getMessage()]);
+            Log::error('Sync gagal: ' . $e->getMessage());
+            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
         }
     }
 
@@ -238,7 +242,8 @@ class SyncController extends Controller
                 'total' => count($fetch['data'])
             ]);
         } catch (\Exception $e) {
-            return response()->json(['status' => false, 'message' => $e->getMessage()]);
+            Log::error('Sync gagal: ' . $e->getMessage());
+            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
         }
     }
 
@@ -248,8 +253,16 @@ class SyncController extends Controller
     public function syncPelangganBatch(Request $request)
     {
         $request->validate([
-            'id_mikrotik' => 'required|integer',
-            'secrets' => 'required|array'
+            'id_mikrotik' => 'required|integer|exists:lamtim_mikrotiks,id',
+            'secrets' => 'required|array|max:500',
+            'secrets.*.mikrotik_id' => 'required|string',
+            'secrets.*.name' => 'required|string|max:255',
+            'secrets.*.password' => 'nullable|string|max:255',
+            'secrets.*.service' => 'nullable|string|max:50',
+            'secrets.*.profile' => 'nullable|string|max:255',
+            'secrets.*.remote_address' => 'nullable|string|max:50',
+            'secrets.*.status' => 'required|in:new,existing',
+            'secrets.*.db_id' => 'nullable|integer',
         ]);
 
         // Beri waktu ekstra untuk setiap batch yang diproses
@@ -257,7 +270,7 @@ class SyncController extends Controller
         
         try {
             $idMikrotik = $request->id_mikrotik;
-            $secrets = $request->secrets;
+            $secrets = $request->input('secrets');
 
             // 1. Eksekusi Sync ke Billing
             $syncBilling = $this->mikrotikService->executeSyncCustomers($idMikrotik, $secrets);
@@ -268,7 +281,8 @@ class SyncController extends Controller
                 'details' => $syncBilling
             ]);
         } catch (\Exception $e) {
-            return response()->json(['status' => false, 'message' => $e->getMessage()]);
+            Log::error('Sync gagal: ' . $e->getMessage());
+            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
         }
     }
 }

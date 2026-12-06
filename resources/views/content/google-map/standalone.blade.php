@@ -3,8 +3,8 @@
 @section('title', 'Network Topology Map')
 
 @section('vendor-style')
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" integrity="sha384-NZLkVuBRMEeB4VeZz27WwTRvlhec30biQ8Xx7zG7JJnkvEKRg5qi6BNbEXo9ydwv" crossorigin="anonymous" />
 @endsection
 
 @section('page-style')
@@ -827,6 +827,12 @@
   .info-card.odc .info-card-value { color: #ff9800; }
   .info-card.odp .info-card-value { color: #4caf50; }
   .info-card.client .info-card-value { color: #2196f3; }
+  .map-legend { margin-top: 10px; font-size: 12px; color: #566a7f; }
+  .map-legend summary { cursor: pointer; font-weight: 700; font-size: 11px; text-transform: uppercase; color: #697a8d; }
+  .map-legend ul { list-style: none; margin: 6px 0 0; padding: 0; }
+  .map-legend li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+  .map-legend .lg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  body.dark-mode .map-legend, body.dark-mode .map-legend summary { color: #ccc; }
   .info-card.online .info-card-value { color: #4caf50; }
   .info-card.offline .info-card-value { color: #ff3e1d; }
   .info-card.full-odc .info-card-value { color: #ff9800; }
@@ -908,13 +914,15 @@
   @media (max-width: 768px) {
     /* Tombol jadi ikon saja supaya muat satu baris */
     .btn-text { display: none !important; }
-    .control-btn { padding: 7px 10px; font-size: 16px; }
+    .control-btn { padding: 7px 10px; font-size: 18px; min-width: 44px; min-height: 44px; justify-content: center; }
     .top-controls { left: 52px; gap: 6px; }
     .filter-panel { top: 12px; right: 10px; gap: 4px; }
-    .filter-btn, .line-mode-btn { padding: 7px 10px; font-size: 14px; }
-    .filter-dropdown { right: 10px; top: 54px; max-height: calc(100vh - 140px); overflow-y: auto; }
-    .leaflet-top.leaflet-right { top: 50px; }
-    .leaflet-touch .leaflet-control-layers-toggle { width: 36px; height: 36px; }
+    .filter-btn, .line-mode-btn { padding: 7px 10px; font-size: 16px; min-width: 44px; min-height: 44px; }
+    /* Filter jadi bottom sheet agar tidak menimpa kontrol lain */
+    .filter-dropdown { left: 0; right: 0; top: auto; bottom: 0; width: 100%; max-height: 60vh; overflow-y: auto; border-radius: 16px 16px 0 0; z-index: 1100; -webkit-overflow-scrolling: touch; }
+    .filter-dropdown .filter-item { min-height: 44px; }
+    .leaflet-top.leaflet-right { top: 62px; }
+    .leaflet-touch .leaflet-control-layers-toggle { width: 44px; height: 44px; }
     .fab-container { right: 16px; bottom: 24px; }
     .brand-label { bottom: 24px; }
     .brand-label .brand-name { font-size: 13px; }
@@ -944,10 +952,10 @@
 <div id="map-container">
   <!-- Filter Panel -->
   <div class="filter-panel">
-    <button class="filter-btn" id="filterToggleBtn" title="Filter tampilan">
+    <button class="filter-btn" id="filterToggleBtn" title="Filter tampilan" aria-label="Filter tampilan">
       <i class="mdi mdi-filter-outline"></i><span class="btn-text"> Filter</span> <span class="filter-count" id="filterCount"></span>
     </button>
-    <button class="line-mode-btn" id="btnLineMode" title="Gaya garis rute"><i class="mdi mdi-chart-timeline-variant"></i> <span id="lineModeLabel" class="btn-text">Normal</span></button>
+    <button class="line-mode-btn" id="btnLineMode" title="Gaya garis rute" aria-label="Gaya garis rute"><i class="mdi mdi-chart-timeline-variant"></i> <span id="lineModeLabel" class="btn-text">Normal</span></button>
   </div>
 
   <div class="filter-dropdown" id="filterDropdown">
@@ -987,25 +995,25 @@
     <div class="filter-section">Label</div>
     <div class="filter-item active" data-layer="label-olt">
       <span class="fi-dot"></span>
-      <i class="mdi mdi-label-outline fi-icon"></i>
+      <i class="mdi mdi-server-network fi-icon"></i>
       <span class="fi-label">Label OLT</span>
       <i class="mdi mdi-check fi-check"></i>
     </div>
     <div class="filter-item active" data-layer="label-odc">
       <span class="fi-dot"></span>
-      <i class="mdi mdi-label-outline fi-icon"></i>
+      <i class="mdi mdi-package-variant fi-icon"></i>
       <span class="fi-label">Label ODC</span>
       <i class="mdi mdi-check fi-check"></i>
     </div>
     <div class="filter-item active" data-layer="label-odp">
       <span class="fi-dot"></span>
-      <i class="mdi mdi-label-outline fi-icon"></i>
+      <i class="mdi mdi-access-point fi-icon"></i>
       <span class="fi-label">Label ODP</span>
       <i class="mdi mdi-check fi-check"></i>
     </div>
     <div class="filter-item active" data-layer="label-client">
       <span class="fi-dot"></span>
-      <i class="mdi mdi-label-outline fi-icon"></i>
+      <i class="mdi mdi-account fi-icon"></i>
       <span class="fi-label">Label Pelanggan</span>
       <i class="mdi mdi-check fi-check"></i>
     </div>
@@ -1029,7 +1037,7 @@
   </div>
 
   <!-- Info Panel -->
-  <button class="info-toggle-btn" id="infoToggleBtn" title="Informasi Jaringan">
+  <button class="info-toggle-btn" id="infoToggleBtn" title="Informasi Jaringan" aria-label="Informasi Jaringan">
     <i class="mdi mdi-information-outline"></i>
   </button>
   <div class="info-panel" id="infoPanel">
@@ -1068,7 +1076,19 @@
         <div class="info-card-label">ODP Penuh</div>
       </div>
     </div>
-  </div>
+    <details class="map-legend" id="mapLegend">
+      <summary>Legenda Marker</summary>
+      <ul>
+        <li><span class="lg-dot" style="background:#e91e63"></span>OLT</li>
+        <li><span class="lg-dot" style="background:#ff9800"></span>ODC</li>
+        <li><span class="lg-dot" style="background:#4caf50"></span>ODP</li>
+        <li><span class="lg-dot" style="background:#f44336"></span>ODC/ODP penuh</li>
+        <li><span class="lg-dot" style="background:#2196f3"></span>Pelanggan Online</li>
+        <li><span class="lg-dot" style="background:#f44336"></span>Pelanggan Offline</li>
+        <li><span class="lg-dot" style="background:#e65100"></span>Pelanggan Isolir</li>
+      </ul>
+    </details>
+    <script>if (window.innerWidth >= 768) document.getElementById('mapLegend').open = true;</script>  </div>
 
   <!-- Branding -->
   <div class="brand-label">
@@ -1078,10 +1098,10 @@
 
   <!-- Top Controls -->
   <div class="top-controls">
-    <a class="control-btn" href="{{ url('/') }}" title="Kembali ke Dashboard"><i class="mdi mdi-arrow-left"></i><span class="btn-text"> Dashboard</span></a>
-    <button class="control-btn" id="toggleMapType" title="Ganti jenis peta"><i class="mdi mdi-satellite-variant"></i><span class="btn-text"> HYBRID</span></button>
-    <button class="control-btn" id="toggleDarkMode" title="Mode malam"><i class="mdi mdi-weather-night"></i><span class="btn-text"> Malam</span></button>
-    <button class="control-btn" id="toggleDragMode" title="Posisi marker terkunci. Klik untuk mengaktifkan mode geser."><i class="mdi mdi-lock-outline"></i><span class="btn-text"> Terkunci</span></button>
+    <a class="control-btn" href="{{ url('/') }}" title="Kembali ke Dashboard" aria-label="Kembali ke Dashboard"><i class="mdi mdi-arrow-left"></i><span class="btn-text"> Dashboard</span></a>
+    <button class="control-btn" id="toggleMapType" title="Ganti jenis peta" aria-label="Ganti jenis peta"><i class="mdi mdi-satellite-variant"></i><span class="btn-text"> HYBRID</span></button>
+    <button class="control-btn" id="toggleDarkMode" title="Mode malam" aria-label="Mode malam"><i class="mdi mdi-weather-night"></i><span class="btn-text"> Malam</span></button>
+    <button class="control-btn" id="toggleDragMode" title="Posisi marker terkunci. Klik untuk mengaktifkan mode geser." aria-label="Mode geser marker"><i class="mdi mdi-lock-outline"></i><span class="btn-text"> Terkunci</span></button>
   </div>
 
   <!-- FAB -->
@@ -1098,8 +1118,8 @@
       <button class="fab-item" data-type="area"><i class="mdi mdi-vector-polygon"></i> Area</button>
     </div>
     <div style="display:flex;gap:12px;align-items:center;">
-      <button class="import-fab" id="btnImport" title="Import Device"><i class="mdi mdi-database-import"></i></button>
-      <button class="fab-main" id="fabMain" title="Tambah Device"><i class="mdi mdi-plus"></i></button>
+      <button class="import-fab" id="btnImport" title="Import Device" aria-label="Import Device"><i class="mdi mdi-database-import"></i></button>
+      <button class="fab-main" id="fabMain" title="Tambah Device" aria-label="Tambah Device"><i class="mdi mdi-plus"></i></button>
     </div>
   </div>
 
@@ -1108,9 +1128,9 @@
 @endsection
 
 @section('vendor-script')
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js" integrity="sha384-JP5UPxIO2Tm2o79Fb0tGYMa44jkWar53aBoCbd8ah0+LcCDoohTIYr+zIXyfGIJN" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26/dist/sweetalert2.all.min.js" integrity="sha384-YSynQEAHJheMtXcWX0UbcX9moVoO5lqUapIunmQ0nJIYuYW3CdpHh4ckF/Loiasx" crossorigin="anonymous"></script>
 @endsection
 
 @section('page-script')
@@ -1430,11 +1450,11 @@ function buildPopupContent(type, d) {
     html += `<h6 class="mb-2"><i class="mdi ${isFull ? 'mdi-close-network' : 'mdi-router-network'} me-1" style="color:${isFull ? '#f44336' : '#ff9800'}"></i>${escHtml(d.nama)} ${isFull ? '<span class="badge bg-danger" style="font-size:10px;">PORT PENUH</span>' : ''}</h6>`;
     html += `<table class="table table-sm mb-0" style="font-size:12px;">`;
     html += row('Kode', d.kode);
-    if (d.odc_parent_nama) html += row('Parent ODC', `<span class="badge bg-label-warning">${escHtml(d.odc_parent_nama)}</span>`);
+    if (d.odc_parent_nama) html += rowRaw('Parent ODC', `<span class="badge bg-label-warning">${escHtml(d.odc_parent_nama)}</span>`);
     html += row('Parent OLT', d.olt_nama || '-');
     html += row('Total Port', d.port || 0);
     html += row('Terpakai', used);
-    html += row('Tersedia', isFull ? '<span class="text-danger fw-bold">0 (PENUH)</span>' : (d.portSisa || 0));
+    html += rowRaw('Tersedia', isFull ? '<span class="text-danger fw-bold">0 (PENUH)</span>' : escHtml(d.portSisa || 0));
     html += `</table>`;
   } else if (type === 'odp') {
     const used = (d.port || 0) - (d.portSisa || 0);
@@ -1443,38 +1463,44 @@ function buildPopupContent(type, d) {
     html += `<table class="table table-sm mb-0" style="font-size:12px;">`;
     html += row('Kode', d.kode);
     html += row('Tipe', d.tipe || 'HTB');
-    if (d.odp_parent_nama) html += row('Parent ODP', `<span class="badge bg-label-primary">${escHtml(d.odp_parent_nama)}</span>`);
+    if (d.odp_parent_nama) html += rowRaw('Parent ODP', `<span class="badge bg-label-primary">${escHtml(d.odp_parent_nama)}</span>`);
     html += row('Parent ODC', d.odc_nama || '-');
     html += row('Total Port', d.port || 0);
     html += row('Terpakai', used);
-    html += row('Tersedia', isFull ? '<span class="text-danger fw-bold">0 (PENUH)</span>' : (d.portSisa || 0));
+    html += rowRaw('Tersedia', isFull ? '<span class="text-danger fw-bold">0 (PENUH)</span>' : escHtml(d.portSisa || 0));
     html += row('Kabel', d.kabel || '-');
     html += `</table>`;
   } else if (type === 'client') {
     const st = d.status_client || 'offline';
-    const stColor = st === 'online' ? 'success' : (st === 'isolir' ? 'warning' : 'secondary');
-    const stLabel = st.toUpperCase();
+    const stColor = st === 'online' ? 'success' : (st === 'isolir' ? 'warning' : 'danger');
+    const stLabel = st === 'online' ? 'Online' : (st === 'isolir' ? 'Isolir' : 'Offline');
+    const stIcon = st === 'isolir' ? '<i class="mdi mdi-lock-outline me-1"></i>' : '';
     html += `<h6 class="mb-2"><i class="mdi mdi-account me-1" style="color:#2196f3"></i>${escHtml(d.nama)}</h6>`;
     html += `<table class="table table-sm mb-0" style="font-size:12px;">`;
     html += row('IP', d.ip || '-');
     html += row('Parent ODP', d.odp_nama || '-');
-    html += row('Status', `<span class="badge bg-${stColor}">${stLabel}</span>`);
+    html += rowRaw('Status', `<span class="badge bg-label-${stColor}">${stIcon}${escHtml(stLabel)}</span>`);
     html += `</table>`;
   }
   const bolehUbah = BOLEH_ADMIN || type !== 'olt';
-  const bolehHapus = BOLEH_ADMIN || (type !== 'olt' && type !== 'client');
+  const bolehHapus = BOLEH_ADMIN; // hapus ODC/ODP/Area/OLT/Client hanya Admin (role 1,2)
   if (bolehUbah || bolehHapus) {
     html += `<div class="popup-actions">`;
     if (type === 'client' && d.ont_url) html += `<a href="${escHtml(d.ont_url)}" class="popup-btn popup-btn-edit"><i class="mdi mdi-router-wireless"></i> ONT</a>`;
-    if (bolehUbah) html += `<button onclick="editDevice('${type}',${d.id})" class="popup-btn popup-btn-edit"><i class="mdi mdi-pencil"></i> Edit</button>`;
-    if (bolehHapus) html += `<button onclick="deleteDevice('${type}',${d.id})" class="popup-btn popup-btn-delete"><i class="mdi mdi-delete"></i> Hapus</button>`;
+    if (bolehUbah) html += `<button onclick="editDevice('${escHtml(type)}',${Number(d.id)})" class="popup-btn popup-btn-edit"><i class="mdi mdi-pencil"></i> Edit</button>`;
+    if (bolehHapus) html += `<button onclick="deleteDevice('${escHtml(type)}',${Number(d.id)})" class="popup-btn popup-btn-delete"><i class="mdi mdi-delete"></i> Hapus</button>`;
     html += `</div>`;
   }
   html += `</div>`;
   return html;
 }
 
+// row(): nilai di-escape default. Gunakan rowRaw() hanya untuk HTML tepercaya (sudah di-escape).
 function row(label, val) {
+  return rowRaw(label, escHtml(val));
+}
+
+function rowRaw(label, val) {
   return `<tr><td class="text-muted" style="white-space:nowrap;"><strong>${label}</strong></td><td>${val}</td></tr>`;
 }
 
@@ -1593,6 +1619,77 @@ function addRouteLine(r) {
 let editingRoute = null;
 let editMarkers = [];
 
+// Pointer Events: mouse + sentuh. Handle drag butuh touch-action:none agar tidak men-scroll/zoom halaman.
+function attachPointerDown(layer, handler) {
+  const el = layer.getElement && layer.getElement();
+  if (!el) return;
+  el.style.touchAction = 'none';
+  el.addEventListener('pointerdown', function(ev) {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    el._lastPointerType = ev.pointerType;
+    handler(ev);
+  });
+  // Tahan lama di layar sentuh memicu contextmenu bawaan browser; blokir.
+  el.addEventListener('contextmenu', function(ev) {
+    if (el._lastPointerType && el._lastPointerType !== 'mouse') ev.preventDefault();
+  });
+}
+const IS_COARSE_POINTER = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+const LONG_PRESS_MS = 600;
+const LONG_PRESS_MOVE_PX = 8;
+
+// Logika hapus waypoint bersama (klik kanan mouse + tahan lama sentuh)
+function removeWaypoint(m) {
+  if (!editMarkers.includes(m) || editMarkers.length <= 2) return;
+  map.removeLayer(m);
+  editMarkers = editMarkers.filter(x => x !== m);
+  updateRouteFromMarkers();
+  addGhostMarkers();
+}
+function attachMarkerDrag(m) { attachPointerDown(m, ev => startMarkerDrag(m, ev)); }
+function startMarkerDrag(m, ev) {
+  const id = ev.pointerId;
+  const isTouch = ev.pointerType !== 'mouse';
+  const sx = ev.clientX, sy = ev.clientY;
+  let moved = !isTouch; // mouse: drag langsung, perilaku lama
+  let timer = null;
+  map.dragging.disable();
+  const cleanup = () => {
+    clearTimeout(timer);
+    document.removeEventListener('pointermove', onMove);
+    document.removeEventListener('pointerup', onUp);
+    document.removeEventListener('pointercancel', onUp);
+    map.dragging.enable();
+  };
+  if (isTouch && !m._isEndpoint) {
+    timer = setTimeout(() => {
+      if (moved) return;
+      cleanup();
+      if (navigator.vibrate) navigator.vibrate(40);
+      removeWaypoint(m);
+    }, LONG_PRESS_MS);
+  }
+  const onMove = (e) => {
+    if (e.pointerId !== id) return;
+    if (!moved) {
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) <= LONG_PRESS_MOVE_PX) return;
+      moved = true;
+      clearTimeout(timer);
+    }
+    m.setLatLng(map.mouseEventToLatLng(e));
+    updateRouteFromMarkers();
+  };
+  const onUp = (e) => {
+    if (e.pointerId !== id) return;
+    cleanup();
+  };
+  document.addEventListener('pointermove', onMove);
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onUp);
+}
+
 function enableRouteEdit(line, toType, toId, color) {
   if (editingRoute) disableRouteEdit(false);
 
@@ -1605,7 +1702,7 @@ function enableRouteEdit(line, toType, toId, color) {
   latlngs.forEach((ll, idx) => {
     const isEndpoint = idx === 0 || idx === latlngs.length - 1;
     const cm = L.circleMarker(ll, {
-      radius: isEndpoint ? 5 : 7,
+      radius: isEndpoint ? 5 : (IS_COARSE_POINTER ? 12 : 7),
       fillColor: isEndpoint ? '#666' : '#ff9800',
       color: '#fff',
       weight: 2,
@@ -1617,23 +1714,12 @@ function enableRouteEdit(line, toType, toId, color) {
 
     if (!isEndpoint) {
       // Drag waypoint
-      cm.on('mousedown', function(e) {
-        L.DomEvent.stopPropagation(e);
-        map.dragging.disable();
-        const onMove = (ev) => { cm.setLatLng(ev.latlng); updateRouteFromMarkers(); };
-        const onUp = () => { map.off('mousemove', onMove); map.off('mouseup', onUp); map.dragging.enable(); };
-        map.on('mousemove', onMove);
-        map.on('mouseup', onUp);
-      });
+      attachMarkerDrag(cm);
 
       // Right click to remove
       cm.on('contextmenu', function(e) {
         L.DomEvent.preventDefault(e);
-        if (editMarkers.length > 2) {
-          map.removeLayer(cm);
-          editMarkers = editMarkers.filter(m => m !== cm);
-          updateRouteFromMarkers();
-        }
+        removeWaypoint(cm);
       });
     }
 
@@ -1646,7 +1732,7 @@ function enableRouteEdit(line, toType, toId, color) {
   // Show save/cancel buttons
   showRouteEditButtons();
 
-  showToast('Mode edit garis aktif. Drag titik oranye untuk bengkokkan.', 'info');
+  showToast('Mode edit garis aktif. Geser titik oranye untuk membengkokkan; geser titik pucat di tengah untuk menambah titik. ' + (IS_COARSE_POINTER ? 'Tahan titik oranye untuk menghapus.' : 'Klik kanan titik oranye untuk menghapus.'), 'info');
 }
 
 function addGhostMarkers() {
@@ -1660,33 +1746,22 @@ function addGhostMarkers() {
     const mid = L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2);
 
     const ghost = L.circleMarker(mid, {
-      radius: 5, fillColor: '#ff9800', color: '#fff', weight: 1, fillOpacity: 0.4
+      radius: IS_COARSE_POINTER ? 9 : 5, fillColor: '#ff9800', color: '#fff', weight: 1, fillOpacity: 0.4
     }).addTo(map);
 
     const insertAfter = i;
-    ghost.on('mousedown', function(e) {
-      L.DomEvent.stopPropagation(e);
+    attachPointerDown(ghost, function(domEv) {
       // Convert ghost to real marker
       map.removeLayer(ghost);
       const newM = L.circleMarker(mid, {
-        radius: 7, fillColor: '#ff9800', color: '#fff', weight: 2, fillOpacity: 1
+        radius: IS_COARSE_POINTER ? 12 : 7, fillColor: '#ff9800', color: '#fff', weight: 2, fillOpacity: 1
       }).addTo(map);
 
       newM._isEndpoint = false;
-      newM.on('mousedown', function(ev) {
-        L.DomEvent.stopPropagation(ev);
-        map.dragging.disable();
-        const onMove = (evv) => { newM.setLatLng(evv.latlng); updateRouteFromMarkers(); };
-        const onUp = () => { map.off('mousemove', onMove); map.off('mouseup', onUp); map.dragging.enable(); };
-        map.on('mousemove', onMove);
-        map.on('mouseup', onUp);
-      });
+      attachMarkerDrag(newM);
       newM.on('contextmenu', function(ev) {
         L.DomEvent.preventDefault(ev);
-        map.removeLayer(newM);
-        editMarkers = editMarkers.filter(m => m !== newM);
-        updateRouteFromMarkers();
-        addGhostMarkers();
+        removeWaypoint(newM);
       });
 
       editMarkers.splice(insertAfter + 1, 0, newM);
@@ -1694,11 +1769,7 @@ function addGhostMarkers() {
       addGhostMarkers();
 
       // Start drag immediately
-      map.dragging.disable();
-      const onMove = (evv) => { newM.setLatLng(evv.latlng); updateRouteFromMarkers(); };
-      const onUp = () => { map.off('mousemove', onMove); map.off('mouseup', onUp); map.dragging.enable(); };
-      map.on('mousemove', onMove);
-      map.on('mouseup', onUp);
+      startMarkerDrag(newM, domEv);
     });
 
     window._ghostMarkers.push(ghost);
@@ -2110,9 +2181,9 @@ function showOLTModal(editData, lat, lng) {
     html: `
       <div class="text-start">
         <div class="row g-3">
-          <div class="col-md-6"><label class="form-label">Nama <span class="text-danger">*</span></label><input type="text" id="s-nama" class="form-control" value="${isEdit ? editData.nama : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input type="text" id="s-kode" class="form-control" value="${isEdit ? editData.kode : ''}" placeholder="OLT-01"></div>
-          <div class="col-md-6"><label class="form-label">IP Address</label><input type="text" id="s-ip" class="form-control" value="${isEdit ? (editData.ip || '') : ''}" placeholder="192.168.x.x"></div>
+          <div class="col-md-6"><label class="form-label">Nama <span class="text-danger">*</span></label><input type="text" id="s-nama" class="form-control" value="${isEdit ? escHtml(editData.nama) : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input type="text" id="s-kode" class="form-control" value="${isEdit ? escHtml(editData.kode) : ''}" placeholder="OLT-01"></div>
+          <div class="col-md-6"><label class="form-label">IP Address</label><input type="text" id="s-ip" class="form-control" value="${isEdit ? escHtml(editData.ip || '') : ''}" placeholder="192.168.x.x"></div>
           <div class="col-md-6"><label class="form-label">Teknologi</label>
             <select id="s-teknologi" class="form-select">
               <option value="EPON" ${isEdit && editData.teknologi==='EPON' ? 'selected' : ''}>EPON</option>
@@ -2120,11 +2191,11 @@ function showOLTModal(editData, lat, lng) {
               <option value="XG-PON" ${isEdit && editData.teknologi==='XG-PON' ? 'selected' : ''}>XG-PON</option>
             </select>
           </div>
-          <div class="col-md-6"><label class="form-label">Port PON</label><input type="number" id="s-port_pon" class="form-control" min="0" value="${isEdit ? (editData.port_pon || '') : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Port Uplink</label><input type="number" id="s-port_uplink" class="form-control" min="0" value="${isEdit ? (editData.port_uplink || '') : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Latitude</label><input type="text" id="s-lat" class="form-control" value="${lat || (isEdit ? editData.lat : '')}" readonly></div>
-          <div class="col-md-6"><label class="form-label">Longitude</label><input type="text" id="s-lng" class="form-control" value="${lng || (isEdit ? editData.lng : '')}" readonly></div>
-          <div class="col-12"><label class="form-label">Keterangan</label><textarea id="s-keterangan" class="form-control" rows="2">${isEdit ? (editData.keterangan || '') : ''}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Port PON</label><input type="number" id="s-port_pon" class="form-control" min="0" value="${isEdit ? escHtml(editData.port_pon || '') : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Port Uplink</label><input type="number" id="s-port_uplink" class="form-control" min="0" value="${isEdit ? escHtml(editData.port_uplink || '') : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Latitude</label><input type="text" id="s-lat" class="form-control" value="${escHtml(lat || (isEdit ? editData.lat : ''))}" readonly></div>
+          <div class="col-md-6"><label class="form-label">Longitude</label><input type="text" id="s-lng" class="form-control" value="${escHtml(lng || (isEdit ? editData.lng : ''))}" readonly></div>
+          <div class="col-12"><label class="form-label">Keterangan</label><textarea id="s-keterangan" class="form-control" rows="2">${isEdit ? escHtml(editData.keterangan || '') : ''}</textarea></div>
         </div>
       </div>
     `,
@@ -2161,30 +2232,30 @@ function showOLTModal(editData, lat, lng) {
 
 function showODCModal(editData, lat, lng) {
   const isEdit = !!editData;
-  const oltOpts = selectOptions.olts.map(o => `<option value="${o.id}" ${isEdit && editData.idOlt==o.id ? 'selected' : ''}>${o.nama} (${o.kode})</option>`).join('');
+  const oltOpts = selectOptions.olts.map(o => `<option value="${escHtml(o.id)}" ${isEdit && editData.idOlt==o.id ? 'selected' : ''}>${escHtml(o.nama)} (${escHtml(o.kode)})</option>`).join('');
   // Parent ODC options: exclude self when editing
   const odcParentOpts = selectOptions.odcs
     .filter(o => !isEdit || o.id != editData.id)
-    .map(o => `<option value="${o.id}" ${isEdit && editData.idOdc==o.id ? 'selected' : ''}>${o.nama} (${o.kode})</option>`).join('');
+    .map(o => `<option value="${escHtml(o.id)}" ${isEdit && editData.idOdc==o.id ? 'selected' : ''}>${escHtml(o.nama)} (${escHtml(o.kode)})</option>`).join('');
   const hasParentOdc = isEdit && editData.idOdc;
   Swal.fire({
     title: `<i class="mdi mdi-router-network me-2" style="color:#ff9800"></i>${isEdit ? 'Edit' : 'Tambah'} ODC`,
     html: `
       <div class="text-start">
         <div class="row g-3">
-          <div class="col-md-6"><label class="form-label">Nama <span class="text-danger">*</span></label><input type="text" id="s-nama" class="form-control" value="${isEdit ? editData.nama : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input type="text" id="s-kode" class="form-control" value="${isEdit ? editData.kode : ''}" placeholder="ODC-01"></div>
-          <div class="col-md-6"><label class="form-label">Total Port</label><input type="number" id="s-port" class="form-control" min="0" value="${isEdit ? (editData.port || '') : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Port OLT</label><input type="number" id="s-portOlt" class="form-control" min="0" value="${isEdit ? (editData.portOlt || '') : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Nama <span class="text-danger">*</span></label><input type="text" id="s-nama" class="form-control" value="${isEdit ? escHtml(editData.nama) : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input type="text" id="s-kode" class="form-control" value="${isEdit ? escHtml(editData.kode) : ''}" placeholder="ODC-01"></div>
+          <div class="col-md-6"><label class="form-label">Total Port</label><input type="number" id="s-port" class="form-control" min="0" value="${isEdit ? escHtml(editData.port || '') : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Port OLT</label><input type="number" id="s-portOlt" class="form-control" min="0" value="${isEdit ? escHtml(editData.portOlt || '') : ''}"></div>
           <div class="col-md-6"><label class="form-label">Parent ODC</label>
             <select id="s-idOdc" class="form-select"><option value="">-- Langsung ke OLT --</option>${odcParentOpts}</select>
           </div>
           <div class="col-md-6"><label class="form-label">Parent OLT</label>
             <select id="s-idOlt" class="form-select" ${hasParentOdc ? 'disabled' : ''}><option value="">-- Pilih OLT --</option>${oltOpts}</select>
           </div>
-          <div class="col-md-6"><label class="form-label">Latitude</label><input type="text" id="s-lat" class="form-control" value="${lat || (isEdit ? editData.lat : '')}" readonly></div>
-          <div class="col-md-6"><label class="form-label">Longitude</label><input type="text" id="s-lng" class="form-control" value="${lng || (isEdit ? editData.lng : '')}" readonly></div>
-          <div class="col-12"><label class="form-label">Keterangan</label><textarea id="s-keterangan" class="form-control" rows="2">${isEdit ? (editData.keterangan || '') : ''}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Latitude</label><input type="text" id="s-lat" class="form-control" value="${escHtml(lat || (isEdit ? editData.lat : ''))}" readonly></div>
+          <div class="col-md-6"><label class="form-label">Longitude</label><input type="text" id="s-lng" class="form-control" value="${escHtml(lng || (isEdit ? editData.lng : ''))}" readonly></div>
+          <div class="col-12"><label class="form-label">Keterangan</label><textarea id="s-keterangan" class="form-control" rows="2">${isEdit ? escHtml(editData.keterangan || '') : ''}</textarea></div>
         </div>
       </div>
     `,
@@ -2235,26 +2306,26 @@ function showODCModal(editData, lat, lng) {
 
 function showODPModal(editData, lat, lng) {
   const isEdit = !!editData;
-  const odcOpts = selectOptions.odcs.map(o => `<option value="${o.id}" ${isEdit && editData.idOdc==o.id ? 'selected' : ''}>${o.nama} (${o.kode}) - sisa: ${o.portSisa || 0}</option>`).join('');
-  const odpOpts = selectOptions.odps.filter(o => !isEdit || o.id != editData.id).map(o => `<option value="${o.id}" ${isEdit && editData.idOdp==o.id ? 'selected' : ''}>${o.nama} (${o.kode}) - sisa: ${o.portSisa || 0}</option>`).join('');
+  const odcOpts = selectOptions.odcs.map(o => `<option value="${escHtml(o.id)}" ${isEdit && editData.idOdc==o.id ? 'selected' : ''}>${escHtml(o.nama)} (${escHtml(o.kode)}) - sisa: ${escHtml(o.portSisa || 0)}</option>`).join('');
+  const odpOpts = selectOptions.odps.filter(o => !isEdit || o.id != editData.id).map(o => `<option value="${escHtml(o.id)}" ${isEdit && editData.idOdp==o.id ? 'selected' : ''}>${escHtml(o.nama)} (${escHtml(o.kode)}) - sisa: ${escHtml(o.portSisa || 0)}</option>`).join('');
   Swal.fire({
     title: `<i class="mdi mdi-cube-outline me-2" style="color:#4caf50"></i>${isEdit ? 'Edit' : 'Tambah'} ODP`,
     html: `
       <div class="text-start">
         <div class="row g-3">
-          <div class="col-md-6"><label class="form-label">Nama <span class="text-danger">*</span></label><input type="text" id="s-nama" class="form-control" value="${isEdit ? editData.nama : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input type="text" id="s-kode" class="form-control" value="${isEdit ? editData.kode : ''}" placeholder="ODP-01"></div>
+          <div class="col-md-6"><label class="form-label">Nama <span class="text-danger">*</span></label><input type="text" id="s-nama" class="form-control" value="${isEdit ? escHtml(editData.nama) : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Kode <span class="text-danger">*</span></label><input type="text" id="s-kode" class="form-control" value="${isEdit ? escHtml(editData.kode) : ''}" placeholder="ODP-01"></div>
           <div class="col-md-6"><label class="form-label">Tipe</label>
             <select id="s-tipe" class="form-select">
               <option value="Splitter" ${!isEdit || editData.tipe==='Splitter' ? 'selected' : ''}>Splitter</option>
               <option value="HTB" ${isEdit && editData.tipe==='HTB' ? 'selected' : ''}>HTB</option>
             </select>
           </div>
-          <div class="col-md-6"><label class="form-label">Total Port</label><input type="number" id="s-port" class="form-control" min="0" value="${isEdit ? (editData.port || '') : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Port ODC</label><input type="number" id="s-portOdc" class="form-control" min="0" value="${isEdit ? (editData.portOdc || '') : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Kabel</label><input type="text" id="s-kabel" class="form-control" value="${isEdit ? (editData.kabel || '') : ''}" placeholder="36m"></div>
-          <div class="col-md-6"><label class="form-label">FO A</label><input type="number" id="s-fo_a" class="form-control" min="0" value="${isEdit ? (editData.fo_a || '') : ''}"></div>
-          <div class="col-md-6"><label class="form-label">FO B</label><input type="number" id="s-fo_b" class="form-control" min="0" value="${isEdit ? (editData.fo_b || '') : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Total Port</label><input type="number" id="s-port" class="form-control" min="0" value="${isEdit ? escHtml(editData.port || '') : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Port ODC</label><input type="number" id="s-portOdc" class="form-control" min="0" value="${isEdit ? escHtml(editData.portOdc || '') : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Kabel</label><input type="text" id="s-kabel" class="form-control" value="${isEdit ? escHtml(editData.kabel || '') : ''}" placeholder="36m"></div>
+          <div class="col-md-6"><label class="form-label">FO A</label><input type="number" id="s-fo_a" class="form-control" min="0" value="${isEdit ? escHtml(editData.fo_a || '') : ''}"></div>
+          <div class="col-md-6"><label class="form-label">FO B</label><input type="number" id="s-fo_b" class="form-control" min="0" value="${isEdit ? escHtml(editData.fo_b || '') : ''}"></div>
           <div class="col-12"><small class="text-warning"><i class="mdi mdi-alert-outline me-1"></i>Pilih salah satu: Parent ODC atau Parent ODP (Estafet), tidak boleh keduanya.</small></div>
           <div class="col-md-6"><label class="form-label">Parent ODC</label>
             <select id="s-idOdc" class="form-select"><option value="">-- Pilih ODC --</option>${odcOpts}</select>
@@ -2262,9 +2333,9 @@ function showODPModal(editData, lat, lng) {
           <div class="col-md-6"><label class="form-label">Parent ODP (Estafet)</label>
             <select id="s-idOdp" class="form-select"><option value="">-- Pilih ODP --</option>${odpOpts}</select>
           </div>
-          <div class="col-md-6"><label class="form-label">Latitude</label><input type="text" id="s-lat" class="form-control" value="${lat || (isEdit ? editData.lat : '')}" readonly></div>
-          <div class="col-md-6"><label class="form-label">Longitude</label><input type="text" id="s-lng" class="form-control" value="${lng || (isEdit ? editData.lng : '')}" readonly></div>
-          <div class="col-12"><label class="form-label">Keterangan</label><textarea id="s-keterangan" class="form-control" rows="2">${isEdit ? (editData.keterangan || '') : ''}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Latitude</label><input type="text" id="s-lat" class="form-control" value="${escHtml(lat || (isEdit ? editData.lat : ''))}" readonly></div>
+          <div class="col-md-6"><label class="form-label">Longitude</label><input type="text" id="s-lng" class="form-control" value="${escHtml(lng || (isEdit ? editData.lng : ''))}" readonly></div>
+          <div class="col-12"><label class="form-label">Keterangan</label><textarea id="s-keterangan" class="form-control" rows="2">${isEdit ? escHtml(editData.keterangan || '') : ''}</textarea></div>
         </div>
       </div>
     `,
@@ -2316,10 +2387,10 @@ function showODPModal(editData, lat, lng) {
 
 function showClientModal(editData, lat, lng) {
   const isEdit = !!editData;
-  const odpOpts = selectOptions.odps.map(o => `<option value="${o.id}" ${isEdit && editData.idOdp==o.id ? 'selected' : ''}>${o.nama} (${o.kode}) - sisa: ${o.portSisa || 0}</option>`).join('');
-  const mkOpts = selectOptions.mikrotiks.map(o => `<option value="${o.id}" ${isEdit && editData.idMikrotik==o.id ? 'selected' : ''}>${o.nama} (${o.ip})</option>`).join('');
-  const katOpts = selectOptions.kategoris.map(o => `<option value="${o.id}" ${isEdit && editData.idKategori==o.id ? 'selected' : ''}>${o.nama}</option>`).join('');
-  const areaOpts = (selectOptions.areas || []).map(o => `<option value="${o.id}" ${isEdit && editData.idArea==o.id ? 'selected' : ''}>${o.name} (${o.code_area || '-'})</option>`).join('');
+  const odpOpts = selectOptions.odps.map(o => `<option value="${escHtml(o.id)}" ${isEdit && editData.idOdp==o.id ? 'selected' : ''}>${escHtml(o.nama)} (${escHtml(o.kode)}) - sisa: ${escHtml(o.portSisa || 0)}</option>`).join('');
+  const mkOpts = selectOptions.mikrotiks.map(o => `<option value="${escHtml(o.id)}" ${isEdit && editData.idMikrotik==o.id ? 'selected' : ''}>${escHtml(o.nama)} (${escHtml(o.ip)})</option>`).join('');
+  const katOpts = selectOptions.kategoris.map(o => `<option value="${escHtml(o.id)}" ${isEdit && editData.idKategori==o.id ? 'selected' : ''}>${escHtml(o.nama)}</option>`).join('');
+  const areaOpts = (selectOptions.areas || []).map(o => `<option value="${escHtml(o.id)}" ${isEdit && editData.idArea==o.id ? 'selected' : ''}>${escHtml(o.name)} (${escHtml(o.code_area || "-")})</option>`).join('');
   const paketAll = selectOptions.pakets || [];
 
   Swal.fire({
@@ -2327,8 +2398,8 @@ function showClientModal(editData, lat, lng) {
     html: `
       <div class="text-start">
         <div class="row g-3">
-          <div class="col-md-6"><label class="form-label">Nama Client <span class="text-danger">*</span></label><input type="text" id="s-nama" class="form-control" value="${isEdit ? editData.nama : ''}"></div>
-          <div class="col-md-6"><label class="form-label">No. WA</label><input type="text" id="s-wa" class="form-control" value="${isEdit ? (editData.wa || '') : ''}" placeholder="08xxxxxxxxxx"></div>
+          <div class="col-md-6"><label class="form-label">Nama Client <span class="text-danger">*</span></label><input type="text" id="s-nama" class="form-control" value="${isEdit ? escHtml(editData.nama) : ''}"></div>
+          <div class="col-md-6"><label class="form-label">No. WA</label><input type="text" id="s-wa" class="form-control" value="${isEdit ? escHtml(editData.wa || '') : ''}" placeholder="08xxxxxxxxxx"></div>
 
           <div class="col-md-6"><label class="form-label">Mikrotik Server</label>
             <select id="s-idMikrotik" class="form-select"><option value="">-- Pilih Mikrotik --</option>${mkOpts}</select>
@@ -2352,15 +2423,16 @@ function showClientModal(editData, lat, lng) {
           <div class="col-md-6"><label class="form-label">Parent ODP</label>
             <select id="s-idOdp" class="form-select"><option value="">-- Pilih ODP --</option>${odpOpts}</select>
           </div>
-          <div class="col-md-6"><label class="form-label">Port ODP</label><input type="number" id="s-portOdp" class="form-control" value="${isEdit ? (editData.portOdp || '') : ''}" min="0" placeholder="Nomor port"></div>
+          <div class="col-md-6"><label class="form-label">Port ODP</label><input type="number" id="s-portOdp" class="form-control" value="${isEdit ? escHtml(editData.portOdp || '') : ''}" min="0" placeholder="Nomor port"></div>
 
-          <div class="col-md-6"><label class="form-label">IP Address</label><input type="text" id="s-ip" class="form-control" value="${isEdit ? (editData.ip || '') : ''}" placeholder="Otomatis dari secret / isi manual"></div>
-          <div class="col-md-6"><label class="form-label">Status</label>
-            <select id="s-status" class="form-select">
+          <div class="col-md-6"><label class="form-label">IP Address</label><input type="text" id="s-ip" class="form-control" value="${isEdit ? escHtml(editData.ip || '') : ''}" placeholder="Otomatis dari secret / isi manual"></div>
+          <div class="col-md-6"><label class="form-label">Status <small class="text-muted">(hanya tampilan)</small></label>
+            <select id="s-status" class="form-select" disabled>
               <option value="online" ${isEdit && editData.status === 'online' ? 'selected' : (!isEdit ? 'selected' : '')}>Online</option>
               <option value="offline" ${isEdit && editData.status === 'offline' ? 'selected' : ''}>Offline</option>
               <option value="isolir" ${isEdit && editData.status === 'isolir' ? 'selected' : ''}>Isolir</option>
             </select>
+            <small class="text-muted">Isolir lewat menu Kelola Isolir</small>
           </div>
 
           <div class="col-md-6"><label class="form-label">Area</label>
@@ -2368,19 +2440,19 @@ function showClientModal(editData, lat, lng) {
           </div>
 
           <div class="col-12"><hr class="my-1"><small class="text-muted fw-bold"><i class="mdi mdi-api me-1"></i>Detail API Mikrotik (otomatis dari secret)</small></div>
-          <div class="col-md-3"><label class="form-label">Id Api</label><input type="text" id="s-secretId" class="form-control form-control-sm bg-light" value="${isEdit ? (editData.idMikrotikUser || '') : ''}" readonly></div>
-          <div class="col-md-3"><label class="form-label">Service</label><input type="text" id="s-secretService" class="form-control form-control-sm bg-light" value="${isEdit ? (editData.serviceMikrotikUser || '') : ''}" readonly></div>
-          <div class="col-md-3"><label class="form-label">Profile</label><input type="text" id="s-secretProfile" class="form-control form-control-sm bg-light" value="${isEdit ? (editData.profileMikrotikUser || '') : ''}" readonly></div>
-          <div class="col-md-3"><label class="form-label">Password</label><input type="text" id="s-secretPassword" class="form-control form-control-sm bg-light" value="${isEdit ? (editData.password || '') : ''}" readonly></div>
-          <input type="hidden" id="s-secretName" value="${isEdit ? (editData.namaMikrotikUser || '') : ''}">
+          <div class="col-md-3"><label class="form-label">Id Api</label><input type="text" id="s-secretId" class="form-control form-control-sm bg-light" value="${isEdit ? escHtml(editData.idMikrotikUser || '') : ''}" readonly></div>
+          <div class="col-md-3"><label class="form-label">Service</label><input type="text" id="s-secretService" class="form-control form-control-sm bg-light" value="${isEdit ? escHtml(editData.serviceMikrotikUser || '') : ''}" readonly></div>
+          <div class="col-md-3"><label class="form-label">Profile</label><input type="text" id="s-secretProfile" class="form-control form-control-sm bg-light" value="${isEdit ? escHtml(editData.profileMikrotikUser || '') : ''}" readonly></div>
+          <div class="col-md-3"><label class="form-label">Password</label><div class="input-group input-group-sm"><input type="password" id="s-secretPassword" class="form-control form-control-sm bg-light" value="${isEdit ? escHtml(editData.password || '') : ''}" readonly autocomplete="off"><button type="button" class="btn btn-outline-secondary" id="s-secretPassword-toggle" aria-label="Tampilkan password"><i class="mdi mdi-eye-outline"></i></button></div></div>
+          <input type="hidden" id="s-secretName" value="${isEdit ? escHtml(editData.namaMikrotikUser || '') : ''}">
 
           <div class="col-12"><hr class="my-1"><small class="text-muted fw-bold"><i class="mdi mdi-calendar me-1"></i>Info Langganan</small></div>
-          <div class="col-md-6"><label class="form-label">Tgl Daftar</label><input type="date" id="s-tglDaftar" class="form-control form-control-sm" value="${isEdit ? (editData.tglDaftar || '') : new Date().toISOString().slice(0,10)}"></div>
-          <div class="col-md-6"><label class="form-label">Jatuh Tempo</label><input type="date" id="s-tglJatuhTempo" class="form-control form-control-sm" value="${isEdit ? (editData.tglJatuhTempo || '') : (() => { const d = new Date(); d.setMonth(d.getMonth()+1); return d.toISOString().slice(0,10); })()}"></div>
+          <div class="col-md-6"><label class="form-label">Tgl Daftar</label><input type="date" id="s-tglDaftar" class="form-control form-control-sm" value="${isEdit ? escHtml(editData.tglDaftar || '') : new Date().toISOString().slice(0,10)}"></div>
+          <div class="col-md-6"><label class="form-label">Jatuh Tempo</label><input type="date" id="s-tglJatuhTempo" class="form-control form-control-sm" value="${isEdit ? escHtml(editData.tglJatuhTempo || '') : (() => { const d = new Date(); d.setMonth(d.getMonth()+1); return d.toISOString().slice(0,10); })()}"></div>
 
-          <div class="col-md-6"><label class="form-label">Latitude</label><input type="text" id="s-lat" class="form-control" value="${lat || (isEdit ? editData.lat : '')}" readonly></div>
-          <div class="col-md-6"><label class="form-label">Longitude</label><input type="text" id="s-lng" class="form-control" value="${lng || (isEdit ? editData.lng : '')}" readonly></div>
-          <div class="col-12"><label class="form-label">Keterangan</label><textarea id="s-keterangan" class="form-control" rows="2">${isEdit ? (editData.keterangan || '') : ''}</textarea></div>
+          <div class="col-md-6"><label class="form-label">Latitude</label><input type="text" id="s-lat" class="form-control" value="${escHtml(lat || (isEdit ? editData.lat : ''))}" readonly></div>
+          <div class="col-md-6"><label class="form-label">Longitude</label><input type="text" id="s-lng" class="form-control" value="${escHtml(lng || (isEdit ? editData.lng : ''))}" readonly></div>
+          <div class="col-12"><label class="form-label">Keterangan</label><textarea id="s-keterangan" class="form-control" rows="2">${isEdit ? escHtml(editData.keterangan || '') : ''}</textarea></div>
         </div>
       </div>
     `,
@@ -2392,6 +2464,13 @@ function showClientModal(editData, lat, lng) {
     buttonsStyling: false,
     didOpen: () => {
       const selMk = document.getElementById('s-idMikrotik');
+      const pwToggle = document.getElementById("s-secretPassword-toggle");
+      if (pwToggle) pwToggle.addEventListener("click", function () {
+        const pw = document.getElementById("s-secretPassword");
+        const show = pw.type === "password";
+        pw.type = show ? "text" : "password";
+        this.querySelector("i").className = show ? "mdi mdi-eye-off-outline" : "mdi mdi-eye-outline";
+      });
       const searchInput = document.getElementById('s-secret-search');
       const secretDropdown = document.getElementById('s-secret-dropdown');
       const selKat = document.getElementById('s-idKategori');
@@ -2413,7 +2492,7 @@ function showClientModal(editData, lat, lng) {
       }
 
       function selectSecret(s) {
-        searchInput.value = `${s.name} (${s.profile || '-'})`;
+        searchInput.value = `${s.name} (${s.profile || "-"})`;
         document.getElementById('s-ip').value = getSecretIp(s);
         document.getElementById('s-secretId').value = s['.id'] || '';
         document.getElementById('s-secretName').value = s.name || '';
@@ -2432,8 +2511,8 @@ function showClientModal(editData, lat, lng) {
         } else {
           secretDropdown.innerHTML = filtered.slice(0, 50).map((s, i) =>
             `<div class="secret-item" data-idx="${allSecrets.indexOf(s)}">
-              <span class="secret-name">${s.name || '-'}</span>
-              <span class="secret-info"> | ${s.profile || '-'} | IP: ${getSecretIp(s) || '-'}</span>
+              <span class="secret-name">${escHtml(s.name || "-")}</span>
+              <span class="secret-info"> | ${escHtml(s.profile || "-")} | IP: ${escHtml(getSecretIp(s) || "-")}</span>
             </div>`
           ).join('') + (filtered.length > 50 ? `<div class="secret-empty">...dan ${filtered.length - 50} lainnya, ketik untuk filter</div>` : '');
         }
@@ -2521,7 +2600,7 @@ function showClientModal(editData, lat, lng) {
         let opts = '<option value="">-- Pilih Paket --</option>';
         if (katId) {
           paketAll.filter(p => p.idKategori == katId).forEach(p => {
-            opts += `<option value="${p.id}" ${isEdit && editData.idPaket == p.id ? 'selected' : ''}>${p.nama} (${p.kode}) - Rp ${Number(p.price || 0).toLocaleString('id-ID')}</option>`;
+            opts += `<option value="${p.id}" ${isEdit && editData.idPaket == p.id ? 'selected' : ''}>${escHtml(p.nama)} (${escHtml(p.kode)}) - Rp ${Number(p.price || 0).toLocaleString('id-ID')}</option>`;
           });
         }
         selPaket.innerHTML = opts;
@@ -2534,7 +2613,7 @@ function showClientModal(editData, lat, lng) {
         if (editData.idMikrotik) {
           // Tampilkan nama secret dari DB tanpa trigger reload
           if (editData.namaMikrotikUser) {
-            searchInput.value = `${editData.namaMikrotikUser} (${editData.profileMikrotikUser || '-'})`;
+            searchInput.value = `${editData.namaMikrotikUser} (${editData.profileMikrotikUser || "-"})`;
             searchInput.disabled = false;
             searchInput.placeholder = 'Klik untuk ganti, atau ganti Mikrotik Server';
           }
@@ -2595,20 +2674,20 @@ function addAreaPolygon(area) {
 
   const center = polygon.getBounds().getCenter();
   const label = L.marker(center, {
-    icon: L.divIcon({ className: 'area-label', html: `<span>${area.name}</span>`, iconSize: [120, 20], iconAnchor: [60, 10] }),
+    icon: L.divIcon({ className: 'area-label', html: `<span>${escHtml(area.name)}</span>`, iconSize: [120, 20], iconAnchor: [60, 10] }),
     interactive: false
   });
 
   polygon.bindPopup(`
     <div style="min-width:200px;">
-      <h6 class="mb-2"><i class="mdi mdi-vector-polygon me-1" style="color:${color}"></i>${area.name}</h6>
+      <h6 class="mb-2"><i class="mdi mdi-vector-polygon me-1" style="color:${escHtml(color)}"></i>${escHtml(area.name)}</h6>
       <table class="table table-sm mb-0" style="font-size:12px;">
-        <tr><td class="text-muted"><strong>Kode</strong></td><td>${area.code_area || '-'}</td></tr>
-        <tr><td class="text-muted"><strong>Alamat</strong></td><td>${area.address || '-'}</td></tr>
+        <tr><td class="text-muted"><strong>Kode</strong></td><td>${escHtml(area.code_area || "-")}</td></tr>
+        <tr><td class="text-muted"><strong>Alamat</strong></td><td>${escHtml(area.address || "-")}</td></tr>
       </table>
       <div class="popup-actions">
-        <button onclick="editAreaPolygon('${area.id}')" class="popup-btn popup-btn-edit"><i class="mdi mdi-pencil"></i> Edit</button>
-        <button onclick="deleteArea('${area.id}','${(area.name||'').replace(/'/g,"\\'")}')" class="popup-btn popup-btn-delete"><i class="mdi mdi-delete"></i> Hapus</button>
+        <button onclick="editAreaPolygon('${escHtml(area.id)}')" class="popup-btn popup-btn-edit"><i class="mdi mdi-pencil"></i> Edit</button>
+        ${BOLEH_ADMIN ? `<button onclick="deleteArea(this.dataset.id, this.dataset.name)" data-id="${escHtml(area.id)}" data-name="${escHtml(area.name || "")}" class="popup-btn popup-btn-delete"><i class="mdi mdi-delete"></i> Hapus</button>` : ""}
       </div>
     </div>
   `, { maxWidth: 280 });
@@ -2644,7 +2723,7 @@ function showAreaModal(editData, coordinates) {
   const drawnIds = [];
   layerGroups.area.eachLayer(l => { if (l._areaData) drawnIds.push(l._areaData.id); });
   const undrawnAreas = allAreas.filter(a => !drawnIds.includes(a.id));
-  const existingOpts = undrawnAreas.map(a => `<option value="${a.id}" data-name="${a.name}" data-code="${a.code_area || ''}">${a.name} (${a.code_area || '-'})</option>`).join('');
+  const existingOpts = undrawnAreas.map(a => `<option value="${escHtml(a.id)}" data-name="${escHtml(a.name)}" data-code="${escHtml(a.code_area || '')}">${escHtml(a.name)} (${escHtml(a.code_area || "-")})</option>`).join('');
   const showExisting = !isEdit && undrawnAreas.length > 0;
 
   Swal.fire({
@@ -2662,10 +2741,10 @@ function showAreaModal(editData, coordinates) {
           </div>
           <div class="col-12"><hr class="my-0"></div>
           ` : ''}
-          <div class="col-md-6"><label class="form-label">Nama Area <span class="text-danger">*</span></label><input type="text" id="s-area-name" class="form-control" value="${isEdit ? editData.name : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Kode Area <span class="text-danger">*</span></label><input type="text" id="s-area-code" class="form-control" value="${isEdit ? (editData.code_area||'') : ''}" placeholder="AR-01"></div>
-          <div class="col-12"><label class="form-label">Alamat</label><input type="text" id="s-area-address" class="form-control" value="${isEdit ? (editData.address||'') : ''}"></div>
-          <div class="col-md-6"><label class="form-label">Warna</label><input type="color" id="s-area-color" class="form-control form-control-color" value="${isEdit ? (editData.color||'#696cff') : '#696cff'}" style="height:38px;width:100%;"></div>
+          <div class="col-md-6"><label class="form-label">Nama Area <span class="text-danger">*</span></label><input type="text" id="s-area-name" class="form-control" value="${isEdit ? escHtml(editData.name) : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Kode Area <span class="text-danger">*</span></label><input type="text" id="s-area-code" class="form-control" value="${isEdit ? escHtml(editData.code_area || '') : ''}" placeholder="AR-01"></div>
+          <div class="col-12"><label class="form-label">Alamat</label><input type="text" id="s-area-address" class="form-control" value="${isEdit ? escHtml(editData.address || '') : ''}"></div>
+          <div class="col-md-6"><label class="form-label">Warna</label><input type="color" id="s-area-color" class="form-control form-control-color" value="${isEdit ? escHtml(editData.color || '#696cff') : '#696cff'}" style="height:38px;width:100%;"></div>
           <div class="col-md-6"><label class="form-label">Titik Polygon</label><div class="form-control-plaintext text-muted">${coordinates.length} titik</div></div>
         </div>
       </div>
@@ -2802,29 +2881,29 @@ function showImportModal() {
     const d = res.data;
     const oltList = (d.olts || []).map(o => `
       <div class="import-item">
-        <div><div class="import-item-name">${o.nama}</div><div class="import-item-detail">Kode: ${o.kode} | IP: ${o.ip || '-'}</div></div>
-        <button class="btn btn-sm btn-primary" onclick="startPlaceImport('olt',${o.id},'${o.nama}')"><i class="mdi mdi-map-marker-plus"></i> Place</button>
+        <div><div class="import-item-name">${escHtml(o.nama)}</div><div class="import-item-detail">Kode: ${escHtml(o.kode)} | IP: ${escHtml(o.ip || "-")}</div></div>
+        <button class="btn btn-sm btn-primary" onclick="startPlaceImport(this.dataset.type, Number(this.dataset.id), this.dataset.name)" data-type="olt" data-id="${escHtml(o.id)}" data-name="${escHtml(o.nama)}"><i class="mdi mdi-map-marker-plus"></i> Place</button>
       </div>
     `).join('') || '<p class="text-muted text-center py-3">Semua OLT sudah dipetakan</p>';
 
     const odcList = (d.odcs || []).map(o => `
       <div class="import-item">
-        <div><div class="import-item-name">${o.nama}</div><div class="import-item-detail">Kode: ${o.kode} | Port: ${o.port || 0}</div></div>
-        <button class="btn btn-sm btn-primary" onclick="startPlaceImport('odc',${o.id},'${o.nama}')"><i class="mdi mdi-map-marker-plus"></i> Place</button>
+        <div><div class="import-item-name">${escHtml(o.nama)}</div><div class="import-item-detail">Kode: ${escHtml(o.kode)} | Port: ${escHtml(o.port || 0)}</div></div>
+        <button class="btn btn-sm btn-primary" onclick="startPlaceImport(this.dataset.type, Number(this.dataset.id), this.dataset.name)" data-type="odc" data-id="${escHtml(o.id)}" data-name="${escHtml(o.nama)}"><i class="mdi mdi-map-marker-plus"></i> Place</button>
       </div>
     `).join('') || '<p class="text-muted text-center py-3">Semua ODC sudah dipetakan</p>';
 
     const odpList = (d.odps || []).map(o => `
       <div class="import-item">
-        <div><div class="import-item-name">${o.nama}</div><div class="import-item-detail">Kode: ${o.kode} | Port: ${o.port || 0} | Tipe: ${o.tipe || 'HTB'}</div></div>
-        <button class="btn btn-sm btn-primary" onclick="startPlaceImport('odp',${o.id},'${o.nama}')"><i class="mdi mdi-map-marker-plus"></i> Place</button>
+        <div><div class="import-item-name">${escHtml(o.nama)}</div><div class="import-item-detail">Kode: ${escHtml(o.kode)} | Port: ${escHtml(o.port || 0)} | Tipe: ${escHtml(o.tipe || "HTB")}</div></div>
+        <button class="btn btn-sm btn-primary" onclick="startPlaceImport(this.dataset.type, Number(this.dataset.id), this.dataset.name)" data-type="odp" data-id="${escHtml(o.id)}" data-name="${escHtml(o.nama)}"><i class="mdi mdi-map-marker-plus"></i> Place</button>
       </div>
     `).join('') || '<p class="text-muted text-center py-3">Semua ODP sudah dipetakan</p>';
 
     const clientList = (d.clients || []).map(o => `
       <div class="import-item">
-        <div><div class="import-item-name">${o.nama}</div><div class="import-item-detail">${o.info || '-'}</div></div>
-        <button class="btn btn-sm btn-primary" onclick="startPlaceImport('client',${o.id},'${o.nama}')"><i class="mdi mdi-map-marker-plus"></i> Place</button>
+        <div><div class="import-item-name">${escHtml(o.nama)}</div><div class="import-item-detail">${escHtml(o.info || "-")}</div></div>
+        <button class="btn btn-sm btn-primary" onclick="startPlaceImport(this.dataset.type, Number(this.dataset.id), this.dataset.name)" data-type="client" data-id="${escHtml(o.id)}" data-name="${escHtml(o.nama)}"><i class="mdi mdi-map-marker-plus"></i> Place</button>
       </div>
     `).join('') || '<p class="text-muted text-center py-3">Semua Client sudah dipetakan</p>';
 
@@ -2868,7 +2947,7 @@ function startPlaceImport(type, id, nama) {
     ind.className = 'add-mode-indicator';
     document.body.appendChild(ind);
   }
-  ind.innerHTML = `<i class="mdi mdi-map-marker-plus me-2"></i>Klik peta untuk menempatkan <strong>${nama}</strong>`;
+  ind.innerHTML = `<i class="mdi mdi-map-marker-plus me-2"></i>Klik peta untuk menempatkan <strong>${escHtml(nama)}</strong>`;
   ind.style.display = 'block';
 
   showToast(`Klik peta untuk menempatkan ${nama}`, 'info');
@@ -2906,7 +2985,10 @@ function showToast(msg, type) {
   const icons = { success: 'check-circle', error: 'alert-circle', info: 'information', warning: 'alert' };
   const t = document.createElement('div');
   t.className = `custom-toast toast-${type || 'info'}`;
-  t.innerHTML = `<i class="mdi mdi-${icons[type] || 'information'}"></i> ${msg}`;
+  const ico = document.createElement("i");
+  ico.className = `mdi mdi-${icons[type] || "information"}`;
+  t.appendChild(ico);
+  t.appendChild(document.createTextNode(" " + msg));
   container.appendChild(t);
   setTimeout(() => { if (t.parentNode) t.parentNode.removeChild(t); }, 3100);
 }

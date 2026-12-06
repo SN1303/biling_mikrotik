@@ -19,7 +19,8 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 // Laporan PPPoE up/down dari skrip MikroTik (dilindungi header X-Notif-Token)
-// Tanpa throttle api (60/menit per IP): semua laporan datang dari satu IP MikroTik, dan listrik berkedip
-// bisa menghasilkan puluhan laporan sekaligus. Endpoint sudah dilindungi token.
+// Throttle api bawaan (60/menit per IP) diganti batas longgar 600/menit: semua laporan datang dari satu IP
+// MikroTik, dan listrik berkedip bisa menghasilkan puluhan laporan sekaligus. Endpoint sudah dilindungi token.
 Route::post('/mikrotik/ppp-event', \App\Http\Controllers\Api\PppEventController::class)->name('ppp-event')
-  ->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class . ':api');
+  ->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class . ':api')
+  ->middleware('throttle:600,1');

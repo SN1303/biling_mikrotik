@@ -3,7 +3,7 @@
 @section('title', 'Riwayat Tagihan Lunas')
 
 @section('vendor-script')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js" integrity="sha384-Uz1UHyakAAz121kPY0Nx6ZGzYeUTy9zAtcpdwVmFCEwiTGPA2K6zSGgkKJEQfMhK" crossorigin="anonymous"></script>
 @endsection
 
 @section('page-style')
@@ -28,6 +28,18 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
   }
+
+  // Yajra sudah meng-escape kolom non-raw (user_nama, user_wa, noTagihan, prosesNama, dst.).
+  // unesc() mengembalikan teks asli (decode entity hasil e() Laravel),
+  // escDec() = decode lalu escape sekali -> tidak terjadi double-escape (&amp;amp;).
+  function unesc(value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&quot;/g, "\"").replace(/&#0?39;/g, "'")
+      .replace(/&amp;/g, "&");
+  }
+  function escDec(value) { return esc(unesc(value)); }
 
   const namaBulan = [
     '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -80,11 +92,11 @@
           name: 'user_nama',
           className: 'align-middle p-2 p-md-3 col-mobile-card',
           render: function(data, type, row) {
-            const wa = row.user_wa ? esc(row.user_wa) : row.user_wa;
-            data = esc(data);
-            const noTagihanSafe = esc(row.noTagihan);
+            const wa = row.user_wa ? escDec(row.user_wa) : row.user_wa;
+            data = escDec(data);
+            const noTagihanSafe = escDec(row.noTagihan);
             const paketSafe = esc(row.paket_nama);
-            const kasirSafe = esc(row.prosesNama);
+            const kasirSafe = escDec(row.prosesNama);
             const waBadge = wa && wa !== '-'
               ? `<a href="https://wa.me/${String(wa).replace(/[^0-9]/g, '').replace(/^0/, '62')}" target="_blank" class="badge bg-success-subtle text-success border border-success-subtle text-decoration-none" title="Chat WhatsApp"><i class="mdi mdi-whatsapp me-1"></i>${wa}</a>`
               : `<span class="badge bg-light text-muted border">No WA (-)</span>`;
@@ -117,9 +129,9 @@
             } else if (metodeLower.includes('qris')) {
               metodeBadge = `<span class="badge bg-info-subtle text-info border border-info-subtle"><i class="mdi mdi-qrcode me-1"></i>QRIS</span>`;
             } else if (metodeLower.includes('wallet')) {
-              metodeBadge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle"><i class="mdi mdi-wallet-outline me-1"></i>E-Wallet</span>`;
+              metodeBadge = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="mdi mdi-wallet-outline me-1"></i>E-Wallet</span>`;
             } else {
-              metodeBadge = `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">${row.metode || 'Lunas'}</span>`;
+              metodeBadge = `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">${escDec(row.metode || "Lunas")}</span>`;
             }
 
             let statusBadgeDesktop = '';
@@ -134,7 +146,7 @@
             let deleteBtnMobile = '';
             @if(auth()->user()->hasRole(1, 2))
             deleteBtnMobile = `
-              <button type="button" class="btn btn-sm btn-outline-danger btn-delete p-2 shadow-xs" data-id="${row.id}" title="Hapus Tagihan" style="border-radius: 8px; width: 38px; height: 38px;">
+              <button type="button" class="btn btn-sm btn-outline-danger btn-delete p-2 shadow-xs d-inline-flex align-items-center justify-content-center" data-id="${row.id}" data-nama="${escDec(row.user_nama)}" data-periode="${namaBulan[row.bulan] || row.bulan} ${row.tahun}" data-nominal="${row.total || 0}" title="Hapus Tagihan" style="border-radius: 8px; width: 38px; height: 38px;">
                 <i class="mdi mdi-trash-can-outline fs-6"></i>
               </button>
             `;
@@ -146,11 +158,11 @@
               mobileAmountBlock = `
                 <div class="fs-6 fw-bolder text-warning mb-0">${terbayarFmt}</div>
                 <div class="mt-1">
-                  <span class="badge bg-warning text-dark border border-warning" style="font-size: 0.68rem;">
+                  <span class="badge bg-warning text-dark border border-warning" style="font-size: 0.75rem;">
                     <i class="mdi mdi-clock-outline me-1"></i>CICILAN
                   </span>
                 </div>
-                <div class="text-muted mt-1" style="font-size: 0.65rem;">
+                <div class="text-muted mt-1" style="font-size: 0.75rem;">
                   Tagihan: ${totalAwalFmt} | <span class="text-danger fw-bold">Sisa: ${sisaFmt}</span>
                 </div>
               `;
@@ -158,7 +170,7 @@
               mobileAmountBlock = `
                 <div class="fs-6 fw-bolder text-info mb-0">Rp 0</div>
                 <div class="mt-1">
-                  <span class="badge bg-info-subtle text-info border border-info-subtle" style="font-size: 0.68rem;">
+                  <span class="badge bg-info-subtle text-info border border-info-subtle" style="font-size: 0.75rem;">
                     <i class="mdi mdi-gift-outline me-1"></i>BEBAS BIAYA
                   </span>
                 </div>
@@ -167,7 +179,7 @@
               mobileAmountBlock = `
                 <div class="fs-6 fw-bolder text-success mb-0">${totalAwalFmt}</div>
                 <div class="mt-1">
-                  <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.68rem;">
+                  <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 0.75rem;">
                     <i class="mdi mdi-check-circle me-1"></i>LUNAS
                   </span>
                 </div>
@@ -196,7 +208,7 @@
               <div class="d-none d-md-block">
                 <div class="fw-bold text-dark fs-6 mb-1">${data || 'Tanpa Nama'}</div>
                 <div class="d-flex align-items-center flex-wrap gap-1">
-                  <span class="badge bg-label-secondary font-monospace" style="font-size: 0.7rem;">${noTagihanSafe}</span>
+                  <span class="badge bg-label-secondary font-monospace" style="font-size: 0.75rem;">${noTagihanSafe}</span>
                   ${waBadge}
                   ${statusBadgeDesktop}
                 </div>
@@ -210,7 +222,7 @@
                     <div class="fw-bold text-dark fs-6 text-truncate mb-0">
                       ${data || 'Tanpa Nama'}
                     </div>
-                    <small class="text-muted d-block" style="font-size: 0.7rem;">
+                    <small class="text-muted d-block" style="font-size: 0.75rem;">
                       <i class="mdi mdi-receipt-text-outline me-1"></i>${noTagihanSafe || '-'}
                     </small>
                   </div>
@@ -220,11 +232,11 @@
                 </div>
 
                 <!-- Baris 2: Paket, Periode & Metode Pembayaran -->
-                <div class="d-flex align-items-center justify-content-between gap-1 py-1 px-2 my-2 bg-light rounded-2 border" style="font-size: 0.72rem;">
+                <div class="d-flex align-items-center justify-content-between gap-1 py-1 px-2 my-2 bg-light rounded-2 border" style="font-size: 0.75rem;">
                   <div class="text-truncate">
                     <i class="mdi mdi-speedometer me-1 text-primary"></i>
                     <span class="fw-semibold text-dark">${paketSafe || 'Paket Internet'}</span>
-                    <span class="text-muted">(${periodeText})</span>
+                    <span class="text-muted">(${esc(periodeText)})</span>
                   </div>
                   <div>
                     ${metodeBadge}
@@ -232,10 +244,10 @@
                 </div>
 
                 <!-- Baris 3: Info Waktu Bayar & Kasir Pemroses -->
-                <div class="d-flex align-items-center justify-content-between gap-1 mb-2 text-muted" style="font-size: 0.72rem;">
+                <div class="d-flex align-items-center justify-content-between gap-1 mb-2 text-muted" style="font-size: 0.75rem;">
                   <div class="text-truncate">
                     <i class="mdi mdi-clock-check-outline me-1 ${isCicilan ? 'text-warning' : 'text-success'}"></i>
-                    <span>${tglBayarFmt}</span>
+                    <span>${esc(tglBayarFmt)}</span>
                   </div>
                   <div class="text-truncate">
                     <i class="mdi mdi-account-check-outline me-1 text-primary"></i>
@@ -284,7 +296,7 @@
                 </span>
                 <div class="small text-muted d-flex align-items-center gap-1">
                   <i class="mdi mdi-calendar-month-outline text-secondary"></i>
-                  <span>${periodeText}</span>
+                  <span>${esc(periodeText)}</span>
                 </div>
               </div>
             `;
@@ -306,9 +318,9 @@
                 <div>
                   <div class="fw-bold text-warning fs-6">
                     ${terbayarFmt}
-                    <span class="badge bg-warning text-dark border border-warning small fw-normal ms-1" style="font-size: 0.68rem;">Cicil</span>
+                    <span class="badge bg-warning text-dark border border-warning small fw-normal ms-1" style="font-size: 0.75rem;">Cicil</span>
                   </div>
-                  <small class="text-muted d-block" style="font-size: 0.72rem;">
+                  <small class="text-muted d-block" style="font-size: 0.75rem;">
                     Tagihan: ${totalFmt} | Sisa: <strong class="text-danger">${sisaFmt}</strong>
                   </small>
                 </div>
@@ -319,7 +331,7 @@
               return `
                 <div>
                   <div class="fw-bold text-info fs-6">Rp 0</div>
-                  <small class="text-info d-block" style="font-size: 0.72rem;"><i class="mdi mdi-gift-outline me-1"></i>Bebas Biaya / Gratis</small>
+                  <small class="text-info d-block" style="font-size: 0.75rem;"><i class="mdi mdi-gift-outline me-1"></i>Bebas Biaya / Gratis</small>
                 </div>
               `;
             }
@@ -327,9 +339,9 @@
             const totalFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(data);
             let detailSub = '';
             if (row.diskon > 0) {
-              detailSub = `<small class="text-success d-block" style="font-size: 0.72rem;"><i class="mdi mdi-tag-outline me-1"></i>Diskon Rp ${new Intl.NumberFormat('id-ID').format(row.diskon)}</small>`;
+              detailSub = `<small class="text-success d-block" style="font-size: 0.75rem;"><i class="mdi mdi-tag-outline me-1"></i>Diskon Rp ${new Intl.NumberFormat('id-ID').format(row.diskon)}</small>`;
             } else if (row.ppn > 0) {
-              detailSub = `<small class="text-muted d-block" style="font-size: 0.72rem;">Termasuk PPN</small>`;
+              detailSub = `<small class="text-muted d-block" style="font-size: 0.75rem;">Termasuk PPN</small>`;
             }
             return `
               <div>
@@ -363,13 +375,13 @@
             } else if (metodeLower.includes('qris')) {
               metodeBadge = `<span class="badge bg-info-subtle text-info border border-info-subtle"><i class="mdi mdi-qrcode me-1"></i>QRIS</span>`;
             } else if (metodeLower.includes('wallet')) {
-              metodeBadge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle"><i class="mdi mdi-wallet-outline me-1"></i>E-Wallet</span>`;
+              metodeBadge = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><i class="mdi mdi-wallet-outline me-1"></i>E-Wallet</span>`;
             } else {
-              metodeBadge = `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">${row.metode || 'Lunas'}</span>`;
+              metodeBadge = `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">${escDec(row.metode || "Lunas")}</span>`;
             }
 
             let badgeTambahan = isCicilan
-              ? `<span class="badge bg-warning text-dark border border-warning" style="font-size: 0.68rem;"><i class="mdi mdi-clock-outline me-1"></i>Cicilan Berjalan</span>`
+              ? `<span class="badge bg-warning text-dark border border-warning" style="font-size: 0.75rem;"><i class="mdi mdi-clock-outline me-1"></i>Cicilan Berjalan</span>`
               : '';
 
             return `
@@ -379,8 +391,8 @@
                   ${metodeBadge}
                   ${badgeTambahan}
                 </div>
-                <div class="small text-muted mt-1" style="font-size: 0.72rem;">
-                  <i class="mdi mdi-account-check-outline me-1 text-primary"></i>${esc(row.prosesNama) || '-'}
+                <div class="small text-muted mt-1" style="font-size: 0.75rem;">
+                  <i class="mdi mdi-account-check-outline me-1 text-primary"></i>${escDec(row.prosesNama) || "-"}
                 </div>
               </div>
             `;
@@ -401,7 +413,7 @@
             deleteBtn = `
               <li><hr class="dropdown-divider my-1"></li>
               <li>
-                <a class="dropdown-item btn-delete text-danger py-1" href="javascript:void(0);" data-id="${data}">
+                <a class="dropdown-item btn-delete text-danger py-1" href="javascript:void(0);" data-id="${data}" data-nama="${escDec(row.user_nama)}" data-periode="${namaBulan[row.bulan] || row.bulan} ${row.tahun}" data-nominal="${row.total || 0}">
                   <i class="mdi mdi-trash-can-outline me-2"></i> Hapus Tagihan
                 </a>
               </li>
@@ -421,7 +433,7 @@
             }
 
             return `
-              <div class="d-inline-flex align-items-center gap-1">
+              <div class="d-flex justify-content-center align-items-center gap-2">
                 <!-- Tombol Kuitansi WA -->
                 <button type="button" class="btn btn-sm btn-success btn-kuitansi-wa d-inline-flex align-items-center gap-1 shadow-xs px-2 py-1" data-id="${data}" title="Kirim Kuitansi WhatsApp">
                   <i class="mdi mdi-whatsapp"></i>
@@ -429,7 +441,7 @@
                 </button>
 
                 <!-- Tombol Preview Struk -->
-                <button type="button" class="btn btn-sm btn-outline-primary btn-lihat-struk d-inline-flex align-items-center p-1" data-id="${data}" title="Lihat Struk / Cetak">
+                <button type="button" class="btn btn-sm btn-outline-primary btn-lihat-struk d-inline-flex align-items-center justify-content-center p-1" style="min-width: 38px; min-height: 38px;" data-id="${data}" title="Lihat Struk / Cetak">
                   <i class="mdi mdi-printer fs-6"></i>
                 </button>
 
@@ -600,7 +612,7 @@
         Swal.fire({
           icon: 'info',
           title: 'Nomor WhatsApp Tidak Ditemukan',
-          text: `Pelanggan "${row.user_nama}" belum memiliki nomor WhatsApp di sistem. Silakan update data pelanggan.`,
+          text: `Pelanggan "${unesc(row.user_nama)}" belum memiliki nomor WhatsApp di sistem. Silakan update data pelanggan.`,
           confirmButtonText: 'OK',
           customClass: { confirmButton: 'btn btn-primary' }
         });
@@ -617,7 +629,7 @@
 
       let tglBayarStr = row.tglBayar || '-';
       if (row.tglBayar && moment(row.tglBayar).isValid()) {
-        tglBayarStr = moment(row.tglBayar).format('DD-MM-YYYY HH:mm');
+        tglBayarStr = moment(row.tglBayar).format('DD/MM/YYYY HH:mm');
       }
 
       let message = '';
@@ -626,11 +638,11 @@
         const totalFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(row.total || 0);
         const terbayarFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(row.terbayar || 0);
         const sisaFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(row.sisa || 0);
-        const metodeStr = (row.metode || 'Tunai').toUpperCase();
+        const metodeStr = unesc(row.metode || 'Tunai').toUpperCase();
 
-        message = `Halo Kak *${row.user_nama}*,\n\n` +
+        message = `Halo Kak *${unesc(row.user_nama)}*,\n\n` +
           `Terima kasih atas pembayaran tagihan internet *KNS NET*. Berikut rincian tanda terima pembayaran cicilan Anda:\n\n` +
-          `📄 *No. Invoice:* ${row.noTagihan}\n` +
+          `📄 *No. Invoice:* ${unesc(row.noTagihan)}\n` +
           `📦 *Paket:* ${row.paket_nama || 'Internet'}\n` +
           `📅 *Periode:* ${periodeStr}\n` +
           `💵 *Total Tagihan:* ${totalFmt}\n` +
@@ -638,34 +650,34 @@
           `⏳ *Sisa Tagihan Belum Lunas:* *${sisaFmt}*\n` +
           `💳 *Metode Pembayaran:* ${metodeStr}\n` +
           `🗓️ *Waktu Proses:* ${tglBayarStr}\n` +
-          `👤 *Petugas/Admin:* ${row.prosesNama || '-'}\n` +
+          `👤 *Petugas/Admin:* ${unesc(row.prosesNama) || "-"}\n` +
           `⚠️ *Status:* *BELUM LUNAS (TERCATAT SEBAGAI CICILAN)*\n\n` +
           `Mohon sisa tagihan dapat diselesaikan sebelum tanggal jatuh tempo. Terima kasih telah mempercayakan layanan internet Anda kepada KNS NET! 🙏`;
       } else if (isGratis) {
-        message = `Halo Kak *${row.user_nama}*,\n\n` +
+        message = `Halo Kak *${unesc(row.user_nama)}*,\n\n` +
           `Berikut adalah bukti konfirmasi layanan internet *KNS NET* periode ${periodeStr}:\n\n` +
-          `📄 *No. Kuitansi/Invoice:* ${row.noTagihan}\n` +
+          `📄 *No. Kuitansi/Invoice:* ${unesc(row.noTagihan)}\n` +
           `📦 *Paket:* ${row.paket_nama || 'Internet Reguler'}\n` +
           `📅 *Periode:* ${periodeStr}\n` +
           `💰 *Total Biaya:* *Rp 0 (BEBAS BIAYA / GRATIS)*\n` +
           `💳 *Keterangan:* PROMO / PAKET GRATIS\n` +
           `🗓️ *Waktu Proses:* ${tglBayarStr}\n` +
-          `👤 *Petugas/Admin:* ${row.prosesNama || '-'}\n` +
+          `👤 *Petugas/Admin:* ${unesc(row.prosesNama) || "-"}\n` +
           `✅ *Status:* *LUNAS (PAKET GRATIS / BEBAS BIAYA)*\n\n` +
           `Terima kasih telah setia menggunakan layanan internet cepat *KNS NET*. 🙏`;
       } else {
         const totalFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(row.total || 0);
-        const metodeStr = (row.metode || 'Tunai').toUpperCase();
+        const metodeStr = unesc(row.metode || 'Tunai').toUpperCase();
 
-        message = `Halo Kak *${row.user_nama}*,\n\n` +
+        message = `Halo Kak *${unesc(row.user_nama)}*,\n\n` +
           `Terima kasih atas pembayaran tagihan internet *KNS NET*. Berikut adalah bukti kuitansi pelunasan resmi:\n\n` +
-          `📄 *No. Kuitansi/Invoice:* ${row.noTagihan}\n` +
+          `📄 *No. Kuitansi/Invoice:* ${unesc(row.noTagihan)}\n` +
           `📦 *Paket:* ${row.paket_nama || 'Internet Reguler'}\n` +
           `📅 *Periode:* ${periodeStr}\n` +
           `💰 *Total:* *${totalFmt}*\n` +
           `💳 *Metode Pembayaran:* ${metodeStr}\n` +
           `🗓️ *Waktu Proses:* ${tglBayarStr}\n` +
-          `👤 *Petugas/Admin:* ${row.prosesNama || '-'}\n` +
+          `👤 *Petugas/Admin:* ${unesc(row.prosesNama) || "-"}\n` +
           `✅ *Status:* *LUNAS (TERVERIFIKASI)*\n\n` +
           `Terima kasih telah setia menggunakan layanan internet cepat *KNS NET*. Jika ada kendala koneksi atau pertanyaan, silakan hubungi customer service kami. 🙏`;
       }
@@ -701,13 +713,13 @@
         tglBayarStr = moment(row.tglBayar).format('DD/MM/YYYY HH:mm');
       }
 
-      $('#struk-noTagihan').text(row.noTagihan || '-');
-      $('#struk-namaPelanggan').text(row.user_nama || '-');
+      $('#struk-noTagihan').text(unesc(row.noTagihan) || "-");
+      $('#struk-namaPelanggan').text(unesc(row.user_nama) || "-");
       $('#struk-paket').text(row.paket_nama || 'Paket Internet');
       $('#struk-periode').text(periodeStr);
       $('#struk-tglBayar').text(tglBayarStr);
-      $('#struk-metode').text((row.metode || 'Tunai').toUpperCase());
-      $('#struk-kasir').text(row.prosesNama || '-');
+      $('#struk-metode').text(unesc(row.metode || "Tunai").toUpperCase());
+      $('#struk-kasir').text(unesc(row.prosesNama) || "-");
 
       // Stempel & Tampilan Rincian Biaya Cerdas
       const $stamp = $('#struk-stamp');
@@ -761,16 +773,16 @@
         trxList.forEach((t, idx) => {
           let tglStr = t.tglBayar || '-';
           if (t.tglBayar && moment(t.tglBayar).isValid()) {
-            tglStr = moment(t.tglBayar).format('DD/MM/YY HH:mm');
+            tglStr = moment(t.tglBayar).format('DD/MM/YYYY HH:mm');
           }
           const nomFmt = 'Rp ' + new Intl.NumberFormat('id-ID').format(t.total || 0);
           listHtml += `
             <div class="d-flex align-items-center justify-content-between py-1 ${idx > 0 ? 'border-top border-light' : ''}">
               <div>
-                <span class="badge bg-secondary-subtle text-dark me-1 fw-bold" style="font-size: 0.65rem;">#${idx + 1}</span>
-                <span class="text-muted">${tglStr}</span>
-                <span class="badge bg-white text-secondary border ms-1" style="font-size: 0.65rem;">${(t.metode || 'Tunai').toUpperCase()}</span>
-                ${t.prosesNama ? `<span class="text-muted ms-1" style="font-size: 0.68rem;">(${esc(t.prosesNama)})</span>` : ''}
+                <span class="badge bg-secondary-subtle text-dark me-1 fw-bold" style="font-size: 0.75rem;">#${idx + 1}</span>
+                <span class="text-muted">${esc(tglStr)}</span>
+                <span class="badge bg-white text-secondary border ms-1" style="font-size: 0.75rem;">${esc(unesc(t.metode || "Tunai").toUpperCase())}</span>
+                ${t.prosesNama ? `<span class="text-muted ms-1" style="font-size: 0.75rem;">(${escDec(t.prosesNama)})</span>` : ''}
               </div>
               <div class="fw-bold ${isCicilan ? 'text-warning' : 'text-success'}">${nomFmt}</div>
             </div>
@@ -911,20 +923,11 @@
     // Event Handler: Hapus Tagihan (Khusus Admin role 1 & 2)
     $('#table').on('click', '.btn-delete', function() {
       const id = $(this).data('id');
+      const nama = $(this).data('nama');
+      const periode = $(this).data('periode');
+      const nominal = 'Rp ' + new Intl.NumberFormat('id-ID').format($(this).data('nominal') || 0);
 
-      Swal.fire({
-        title: "Yakin ingin menghapus tagihan?",
-        text: "Data tagihan lunas ini akan dihapus permanen dari sistem!",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "YA, HAPUS PERMANEN!",
-        cancelButtonText: "BATAL",
-        buttonsStyling: false,
-        customClass: {
-          confirmButton: "btn btn-danger me-2",
-          cancelButton: "btn btn-outline-secondary"
-        }
-      }).then((result) => {
+      konfirmasiHapus('Hapus tagihan ini?', `Hapus tagihan ${nama} periode ${periode} sebesar ${nominal}? Data tidak bisa dikembalikan.`).then((result) => {
         if (result.isConfirmed) {
           if (window.GlobalLoading) {
             GlobalLoading.show('Menghapus data tagihan...');
@@ -983,7 +986,7 @@
           <h5 class="fw-bold mb-0 text-dark">
             <i class="mdi mdi-check-decagram-outline text-success me-1"></i>Riwayat Tagihan Lunas
           </h5>
-          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-0.5 rounded-pill" style="font-size: 0.7rem;">Terbayar</span>
+          <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-0.5 rounded-pill" style="font-size: 0.75rem;">Terbayar</span>
         </div>
         <p class="text-muted small mb-0 mt-0.5" style="font-size: 0.75rem;">Daftar arsip transaksi dan riwayat pembayaran tagihan pelanggan yang telah lunas</p>
       </div>
@@ -991,7 +994,7 @@
       <!-- Right: Filters & Action -->
       <div class="d-flex flex-wrap align-items-center gap-2">
         <div class="d-flex align-items-center gap-1 bg-light rounded-3 p-1 border">
-          <span class="text-muted small px-1 fw-semibold" style="font-size: 0.72rem;"><i class="mdi mdi-filter-variant me-sm-1 text-primary" aria-hidden="true"></i><span class="d-none d-sm-inline">Periode:</span></span>
+          <span class="text-muted small px-1 fw-semibold" style="font-size: 0.75rem;"><i class="mdi mdi-filter-variant me-sm-1 text-primary" aria-hidden="true"></i><span class="d-none d-sm-inline">Periode:</span></span>
           <select id="filter-bulan" class="form-select form-select-sm border-0 bg-white shadow-xs fw-semibold" style="width: 140px; font-size: 0.78rem;">
             <option value="" selected>Semua Bulan</option>
             @php
@@ -1088,7 +1091,7 @@
           <div class="metric-value text-warning mb-0" id="total-unpaid">Rp 0</div>
           <small class="metric-sub text-muted">Sisa tagihan aktif</small>
         </div>
-        <div class="metric-icon-box bg-warning-subtle text-warning border border-warning-subtle">
+        <div class="metric-icon-box bg-warning-subtle text-warning-emphasis border border-warning-subtle">
           <i class="mdi mdi-file-clock-outline"></i>
         </div>
       </div>
@@ -1249,7 +1252,7 @@
               <span class="fw-bold text-dark" style="font-size: 0.75rem;">
                 <i class="mdi mdi-history me-1 text-primary"></i>RIWAYAT PEMBAYARAN MASUK:
               </span>
-              <span class="badge bg-light text-muted border" id="struk-riwayat-count" style="font-size: 0.65rem;">0 transaksi</span>
+              <span class="badge bg-light text-muted border" id="struk-riwayat-count" style="font-size: 0.75rem;">0 transaksi</span>
             </div>
             <div id="struk-riwayat-list" class="bg-light bg-opacity-75 rounded-2 p-2 border" style="font-size: 0.75rem;"></div>
           </div>
@@ -1257,7 +1260,7 @@
           <div class="receipt-divider"></div>
 
           <!-- Footer Struk -->
-          <div class="text-center small text-muted mt-2" style="font-size: 0.72rem;">
+          <div class="text-center small text-muted mt-2" style="font-size: 0.75rem;">
             <div>Bukti pembayaran ini sah dan diterbitkan oleh sistem komputerisasi KNS NET.</div>
             <div class="fw-semibold mt-1">Terima kasih atas kepercayaan Anda!</div>
           </div>

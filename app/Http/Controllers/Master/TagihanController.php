@@ -123,6 +123,11 @@ class TagihanController extends Controller
   {
     return $this->service->generateTagihanBulanan();
   }
+
+  public function pratinjauGenerate()
+  {
+    return response()->json($this->service->pratinjauGenerate());
+  }
   public function lunas()
   {
     $filterData = $this->getFilterData();

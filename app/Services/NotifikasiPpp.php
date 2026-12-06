@@ -8,6 +8,7 @@ use App\Models\Lamtim_user_mikrotik_details;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 
 /**
@@ -41,7 +42,12 @@ class NotifikasiPpp
       ->get();
     $this->uptime = [];
     $baru = $this->saringDenganMikrotik($baru);
-    $pulih = Lamtim_user_mikrotik_details::with('user:id,name')->where('ppp_online', 1)->where('ppp_dikabari', 1)->get();
+    // Yang sudah dikabari lalu diisolir/dinonaktifkan: bukan "online kembali", cukup lepas penandanya
+    // supaya tidak menggantung (dan dikabari lagi bila nanti aktif tapi masih offline)
+    // id diambil dulu: MySQL menolak UPDATE yang subquery-nya membaca tabel yang sama
+    $lepas = Lamtim_user_mikrotik_details::where('ppp_dikabari', 1)->whereNotIn('id', $this->layak()->select('id'))->pluck('id');
+    Lamtim_user_mikrotik_details::whereIn('id', $lepas)->update(['ppp_dikabari' => 0]);
+    $pulih = $this->layak()->with('user:id,name')->where('ppp_online', 1)->where('ppp_dikabari', 1)->get();
 
     if ($baru->isEmpty() && $pulih->isEmpty()) {
       return null;
@@ -106,7 +112,9 @@ class NotifikasiPpp
         }
       } elseif (!array_key_exists($p->namaMikrotikUser, $secret)) {
         // Secret sudah dihapus di MikroTik: bukan gangguan, jangan dilaporkan offline
-      } elseif ($p->ppp_online === null || $p->ppp_online || !$p->ppp_offline_sejak) {
+      } elseif ($p->ppp_online === null) {
+        // Belum pernah terlihat online (mis. pemasangan belum selesai): jangan dilaporkan offline
+      } elseif ($p->ppp_online || !$p->ppp_offline_sejak) {
         $ubah = ['ppp_online' => 0, 'ppp_offline_sejak' => $p->ppp_offline_sejak ?? now()];
       }
       if (array_key_exists($p->namaMikrotikUser, $secret) && (bool) $p->ppp_secret_nonaktif !== $secret[$p->namaMikrotikUser]) {
@@ -123,8 +131,10 @@ class NotifikasiPpp
 
     try {
       $this->catatTraffic($idMikrotik, $pelanggan);
-    } catch (\Throwable) {
-      // Kegagalan membaca traffic/log tidak boleh mengganggu pemantauan status offline/online
+    } catch (\Throwable $e) {
+      // Kegagalan membaca traffic/log tidak boleh mengganggu pemantauan status offline/online,
+      // tapi dicatat supaya traffic yang berhenti tercatat (mis. migrasi belum dijalankan) ketahuan
+      \Illuminate\Support\Facades\Log::warning("Pencatatan traffic MikroTik #$idMikrotik gagal: " . $e->getMessage());
     }
   }
 
@@ -151,16 +161,21 @@ class NotifikasiPpp
     $deltaOut = [];
 
     // 1. Tutup sisa byte sesi yang baru putus dari log `logged out`
+    // Kursor disimpan di DB, bukan cache: cache:clear saat deploy tidak boleh membuat log dihitung ulang.
+    // Cache lama hanya dibaca sekali sebagai peralihan.
     $cacheKey = "ppp-traffic-last-log:$idMikrotik";
-    $state = Cache::get($cacheKey, ['time' => null, 'hashes' => []]);
+    $kursor = DB::table('lamtim_mikrotiks')->where('id', $idMikrotik)->value('ppp_log_kursor');
+    $state = $kursor ? json_decode($kursor, true) : Cache::get($cacheKey);
+    // Belum ada kursor sama sekali: log yang ada tidak diketahui sudah dihitung atau belum, jadi hanya
+    // ditandai sebagai titik awal (lebih baik kurang sedikit daripada dobel)
+    $titikAwal = !is_array($state) || ($state['time'] ?? null) === null;
     $lastTime = $state['time'] ?? null;
     $lastHashes = array_flip($state['hashes'] ?? []);
-    $minTime = $lastTime ?? now()->startOfMonth()->format('Y-m-d 00:00:00');
     $newestTime = $lastTime;
     $newestHashes = $state['hashes'] ?? [];
 
     foreach ($this->ppp->logLoggedOut($idMikrotik) as $entry) {
-      if ($entry['time'] === '' || $entry['time'] < $minTime) {
+      if ($entry['time'] === '' || ($lastTime !== null && $entry['time'] < $lastTime)) {
         continue;
       }
       if ($lastTime !== null && $entry['time'] === $lastTime && isset($lastHashes[$entry['hash']])) {
@@ -173,7 +188,7 @@ class NotifikasiPpp
         $newestHashes[] = $entry['hash'];
       }
 
-      if ($p = $byUser->get($entry['user'])) {
+      if (!$titikAwal && ($p = $byUser->get($entry['user']))) {
         $id = $p->id;
         $deltaIn[$id] = ($deltaIn[$id] ?? 0) + max(0, $entry['in'] - ($lastRx[$id] ?? 0));
         $deltaOut[$id] = ($deltaOut[$id] ?? 0) + max(0, $entry['out'] - ($lastTx[$id] ?? 0));
@@ -182,8 +197,11 @@ class NotifikasiPpp
       }
     }
 
+    // Waktu kursor selalu dari log router, bukan jam server (jam router bisa beda/selisih zona)
     if ($newestTime !== null) {
-      Cache::forever($cacheKey, ['time' => $newestTime, 'hashes' => array_values(array_unique($newestHashes))]);
+      $baru = ['time' => $newestTime, 'hashes' => array_values(array_unique($newestHashes))];
+      DB::table('lamtim_mikrotiks')->where('id', $idMikrotik)->update(['ppp_log_kursor' => json_encode($baru)]);
+      Cache::forget($cacheKey);
     }
 
     // 2. Hitung pertambahan byte sesi yang sedang aktif dari `/interface/print`

@@ -55,6 +55,15 @@ class MikrotikService
     return optional($detail->paket)->kode ?: null;
   }
 
+  /** Router benar-benar tidak terjangkau (koneksi/login gagal), bukan perintah yang ditolak. */
+  private static function routerMati(\Throwable $e): bool
+  {
+    return $e instanceof \RouterOS\Exceptions\ConnectException
+      || $e instanceof \RouterOS\Exceptions\BadCredentialsException
+      || $e instanceof \RouterOS\Exceptions\StreamException
+      || $e instanceof \RuntimeException; // MikrotikMulti: router tidak ditemukan / koneksi gagal
+  }
+
   public function getAll()
   {
     return $this->mikrotikRepo->getAll();
@@ -155,7 +164,7 @@ class MikrotikService
       Log::error("Gagal koneksi Mikrotik ID {$idMikrotik}: " . $e->getMessage());
       return [
         'connected' => false,
-        'message'   => 'Gagal terhubung: ' . $e->getMessage(),
+        'message'   => 'Gagal terhubung ke MikroTik. Periksa IP, port, dan kredensial (detail di log server).',
         'identity'  => null,
       ];
     }
@@ -171,7 +180,7 @@ class MikrotikService
       return ['success' => true, 'data' => $data];
     } catch (\Exception $e) {
       Log::error("Gagal ambil PPPoE users dari Mikrotik ID {$idMikrotik}: " . $e->getMessage());
-      return ['success' => false, 'data' => [], 'message' => $e->getMessage()];
+      return ['success' => false, 'data' => [], 'message' => 'Gagal terhubung ke MikroTik (detail di log server).'];
     }
   }
 
@@ -186,10 +195,11 @@ class MikrotikService
       // Cari .id secret
       $findQuery = new Query('/ppp/secret/print');
       $findQuery->where('name', $pppoeUsername);
+      $findQuery->where('service', 'pppoe');
       $secrets = $client->query($findQuery)->read();
 
       if (empty($secrets)) {
-        return ['success' => false, 'message' => "PPPoE user '{$pppoeUsername}' tidak ditemukan."];
+        return ['success' => false, 'tidak_ditemukan' => true, 'message' => "PPPoE user '{$pppoeUsername}' tidak ditemukan."];
       }
 
       $secretId = $secrets[0]['.id'];
@@ -204,13 +214,17 @@ class MikrotikService
       $this->tandaiSecret($pppoeUsername, true, $idMikrotik);
 
       // Disconnect sesi aktif
-      $this->removeActivePppSession($client, $pppoeUsername);
+      $sesiDitendang = $this->removeActivePppSession($client, $pppoeUsername);
 
       Log::info("PPPoE user '{$pppoeUsername}' berhasil di-disable pada Mikrotik ID {$idMikrotik}.");
-      return ['success' => true, 'message' => "PPPoE user '{$pppoeUsername}' berhasil di-disable."];
+      return [
+        'success' => true,
+        'session_kicked' => $sesiDitendang,
+        'message' => "PPPoE user '{$pppoeUsername}' berhasil di-disable." . ($sesiDitendang ? '' : ' Sesi aktif gagal diputus, pelanggan harus reconnect.'),
+      ];
     } catch (\Exception $e) {
       Log::error("Gagal disable PPPoE '{$pppoeUsername}': " . $e->getMessage());
-      return ['success' => false, 'message' => 'Gagal disable: ' . $e->getMessage()];
+      return ['success' => false, 'message' => 'Gagal disable: MikroTik tidak merespons (detail di log server).'];
     }
   }
 
@@ -225,6 +239,7 @@ class MikrotikService
       // Cari .id secret
       $findQuery = new Query('/ppp/secret/print');
       $findQuery->where('name', $pppoeUsername);
+      $findQuery->where('service', 'pppoe');
       $secrets = $client->query($findQuery)->read();
 
       if (empty($secrets)) {
@@ -244,7 +259,7 @@ class MikrotikService
       return ['success' => true, 'message' => "PPPoE user '{$pppoeUsername}' berhasil di-enable."];
     } catch (\Exception $e) {
       Log::error("Gagal enable PPPoE '{$pppoeUsername}': " . $e->getMessage());
-      return ['success' => false, 'message' => 'Gagal enable: ' . $e->getMessage()];
+      return ['success' => false, 'message' => 'Gagal enable: MikroTik tidak merespons (detail di log server).'];
     }
   }
 
@@ -261,8 +276,9 @@ class MikrotikService
 
   /**
    * Remove sesi PPP aktif (disconnect user).
+   * @return bool false bila sesi aktif ada tapi gagal diputus (pelanggan harus reconnect sendiri)
    */
-  private function removeActivePppSession(Client $client, string $pppoeUsername): void
+  private function removeActivePppSession(Client $client, string $pppoeUsername): bool
   {
     try {
       $findActive = new Query('/ppp/active/print');
@@ -274,8 +290,10 @@ class MikrotikService
         $removeQuery->equal('.id', $actives[0]['.id']);
         $client->query($removeQuery)->read();
       }
+      return true;
     } catch (\Exception $e) {
       Log::warning("Gagal remove active session '{$pppoeUsername}': " . $e->getMessage());
+      return false;
     }
   }
 
@@ -302,7 +320,7 @@ class MikrotikService
       ];
     } catch (\Exception $e) {
       Log::error("Gagal ambil profile PPPoE '{$pppoeUsername}': " . $e->getMessage());
-      return ['success' => false, 'message' => 'Gagal ambil profile: ' . $e->getMessage()];
+      return ['success' => false, 'message' => 'Gagal ambil profile: MikroTik tidak merespons (detail di log server).'];
     }
   }
 
@@ -340,7 +358,7 @@ class MikrotikService
       ];
     } catch (\Exception $e) {
       Log::error("Gagal ubah profile PPPoE '{$pppoeUsername}': " . $e->getMessage());
-      return ['success' => false, 'message' => 'Gagal ubah profile: ' . $e->getMessage()];
+      return ['success' => false, 'message' => 'Gagal ubah profile: MikroTik tidak merespons (detail di log server).'];
     }
   }
 
@@ -366,7 +384,14 @@ class MikrotikService
 
       // Jangan isolir jika sudah di profile isolir
       if (strtoupper($originalProfile) === strtoupper($isolirProfile)) {
-        return ['success' => false, 'message' => "User sudah dalam status isolir."];
+        // Sudah isolir di router = tujuan tercapai: sukses supaya pemanggil menyamakan DB
+        return [
+          'success' => true,
+          'already' => true,
+          'session_kicked' => true,
+          'message' => "User '{$pppoeUsername}' sudah berada di profile isolir di router (tidak ada perubahan).",
+          'original_profile' => $originalProfile,
+        ];
       }
 
       // Set profile ke isolir
@@ -376,17 +401,20 @@ class MikrotikService
       $client->query($setQuery)->read();
 
       // Disconnect sesi aktif agar profile baru berlaku
-      $this->removeActivePppSession($client, $pppoeUsername);
+      $sesiDitendang = $this->removeActivePppSession($client, $pppoeUsername);
 
       Log::info("PPPoE user '{$pppoeUsername}' berhasil diisolir (profile: {$originalProfile} -> {$isolirProfile}) pada Mikrotik ID {$idMikrotik}.");
       return [
         'success' => true,
-        'message' => "User '{$pppoeUsername}' berhasil diisolir.",
+        'session_kicked' => $sesiDitendang,
+        'message' => "User '{$pppoeUsername}' berhasil diisolir." . ($sesiDitendang ? '' : ' Sesi aktif gagal diputus, pelanggan harus reconnect agar isolir berlaku.'),
         'original_profile' => $originalProfile
       ];
     } catch (\Exception $e) {
       Log::error("Gagal isolir PPPoE '{$pppoeUsername}': " . $e->getMessage());
-      return ['success' => false, 'message' => 'Gagal isolir: ' . $e->getMessage()];
+      // Hanya gagal koneksi/login yang berarti router mati; error perintah (trap) cukup gagal untuk user ini
+      $mati = self::routerMati($e);
+      return ['success' => false, 'unreachable' => $mati, 'message' => $mati ? 'Gagal isolir: MikroTik tidak merespons (detail di log server).' : 'Gagal isolir: perintah ditolak MikroTik (detail di log server).'];
     }
   }
 
@@ -409,6 +437,16 @@ class MikrotikService
 
       $secretId = $secrets[0]['.id'];
 
+      // Sudah memakai profile aktif = tujuan tercapai (tanpa putus sesi)
+      if (($secrets[0]['profile'] ?? null) === $originalProfile) {
+        return [
+          'success' => true,
+          'already' => true,
+          'session_kicked' => true,
+          'message' => "User '{$pppoeUsername}' sudah memakai profile '{$originalProfile}' di router (tidak ada perubahan).",
+        ];
+      }
+
       // Set profile kembali ke profile asli
       $setQuery = new Query('/ppp/secret/set');
       $setQuery->equal('.id', $secretId);
@@ -416,16 +454,18 @@ class MikrotikService
       $client->query($setQuery)->read();
 
       // Disconnect sesi aktif agar profile baru berlaku
-      $this->removeActivePppSession($client, $pppoeUsername);
+      $sesiDitendang = $this->removeActivePppSession($client, $pppoeUsername);
 
       Log::info("PPPoE user '{$pppoeUsername}' berhasil diaktifkan (profile dikembalikan ke: {$originalProfile}) pada Mikrotik ID {$idMikrotik}.");
       return [
         'success' => true,
-        'message' => "User '{$pppoeUsername}' berhasil diaktifkan dengan profile '{$originalProfile}'."
+        'session_kicked' => $sesiDitendang,
+        'message' => "User '{$pppoeUsername}' berhasil diaktifkan dengan profile '{$originalProfile}'." . ($sesiDitendang ? '' : ' Sesi aktif gagal diputus, pelanggan harus reconnect.'),
       ];
     } catch (\Exception $e) {
       Log::error("Gagal aktifkan PPPoE '{$pppoeUsername}': " . $e->getMessage());
-      return ['success' => false, 'message' => 'Gagal aktifkan: ' . $e->getMessage()];
+      $mati = self::routerMati($e);
+      return ['success' => false, 'unreachable' => $mati, 'message' => $mati ? 'Gagal aktifkan: MikroTik tidak merespons (detail di log server).' : 'Gagal aktifkan: perintah ditolak MikroTik (detail di log server).'];
     }
   }
 
@@ -449,8 +489,12 @@ class MikrotikService
       }
 
       // Ambil semua user mikrotik detail yang terhubung ke server ini (match by nama secret saja)
-      $existingUsers = Lamtim_user_mikrotik_details::where('idMikrotik', $idMikrotik)
+      // (termasuk detail yang idMikrotik-nya masih kosong; yang sudah terikat ke router ini diutamakan)
+      $existingUsers = Lamtim_user_mikrotik_details::with('user:id,name')
+        ->where(fn($q) => $q->where('idMikrotik', $idMikrotik)->orWhereNull('idMikrotik'))
+        ->orderByRaw('idMikrotik IS NULL')
         ->get()
+        ->unique('namaMikrotikUser')
         ->keyBy('namaMikrotikUser');
 
       $result = [];
@@ -488,7 +532,7 @@ class MikrotikService
       return ['success' => true, 'data' => $result];
     } catch (\Exception $e) {
       Log::error("Gagal fetch secrets untuk sync dari Mikrotik ID {$idMikrotik}: " . $e->getMessage());
-      return ['success' => false, 'data' => [], 'message' => $e->getMessage()];
+      return ['success' => false, 'data' => [], 'message' => 'Gagal terhubung ke MikroTik (detail di log server).'];
     }
   }
 
@@ -508,30 +552,56 @@ class MikrotikService
     $paketByKode = $allPakets->keyBy('kode');
     $paketByNama = $allPakets->keyBy('nama');
 
+    // Pre-load detail yang mungkin dicocokkan: by id kiriman klien & by nama secret.
+    // Hanya baris milik router ini (atau idMikrotik kosong) yang dipakai; db_id dari klien tidak dipercaya mentah.
+    $dbIds = collect($secrets)->pluck('db_id')->filter()->unique()->values()->all();
+    $namaSecret = collect($secrets)->pluck('name')->filter()->unique()->values()->all();
+    $milikRouter = fn($q) => $q->where('idMikrotik', $idMikrotik)->orWhereNull('idMikrotik');
+    $detailById = Lamtim_user_mikrotik_details::whereIn('id', $dbIds)->where($milikRouter)->get()->keyBy('id');
+    $detailByNama = Lamtim_user_mikrotik_details::whereIn('namaMikrotikUser', $namaSecret)->where($milikRouter)
+      ->orderByRaw('idMikrotik IS NULL')->get()->unique('namaMikrotikUser')->keyBy('namaMikrotikUser');
+    // Username yang sudah dipakai di mana pun (termasuk router lain): tidak boleh dibuatkan pelanggan baru
+    $namaTerpakai = Lamtim_user_mikrotik_details::whereIn('namaMikrotikUser', $namaSecret)->pluck('namaMikrotikUser')->flip();
+
     foreach ($secrets as $secret) {
       try {
         $profileName = $secret['profile'] ?? 'default';
-        $isIsolirProfile = $profileName === self::ISOLIR_PROFILE;
+        // Awalan ISOLIR (mis. "ISOLIR-EXP") juga profile isolir, bukan paket pelanggan
+        $isIsolirProfile = str_starts_with(strtoupper($profileName), strtoupper(self::ISOLIR_PROFILE));
         $paket = $isIsolirProfile ? null : ($paketByKode[$profileName] ?? $paketByNama[$profileName] ?? null);
         $idPaket = $paket->id ?? null;
         $idKategori = $paket->idKategori ?? null;
 
-        if ($secret['status'] === 'existing' && !empty($secret['db_id'])) {
+        // Cocokkan ke data lokal: db_id klien hanya dipakai bila barisnya milik router ini; selain itu by nama secret
+        $byId = !empty($secret['db_id']) ? $detailById->get($secret['db_id']) : null;
+        if ($byId && $byId->namaMikrotikUser !== $secret['name']) {
+          $byId = null; // db_id tidak cocok dengan nama secret: abaikan
+        }
+        $mikrotikDetail = $byId ?? $detailByNama->get($secret['name']);
+
+        if ($mikrotikDetail || $secret['status'] === 'existing') {
           // Update existing user mikrotik details
-          $mikrotikDetail = Lamtim_user_mikrotik_details::find($secret['db_id']);
           if ($mikrotikDetail) {
             $data = [
+              'idMikrotik'           => $idMikrotik, // isi bila sebelumnya kosong
               'idMikrotikUser'       => $secret['mikrotik_id'],
               'namaMikrotikUser'     => $secret['name'],
-              'serviceMikrotikUser'  => $secret['service'],
-              'password'             => $secret['password'],
+              'serviceMikrotikUser'  => $secret['service'] ?? 'pppoe',
+              'password'             => $secret['password'] ?? $mikrotikDetail->password,
               // Pelanggan offline (IP kosong) → pertahankan IP terakhir yang diketahui
               'localAdress'          => !empty($secret['remote_address']) ? $secret['remote_address'] : $mikrotikDetail->localAdress,
             ];
 
+            // statusIsolir mengikuti router: 1 bila profile router = ISOLIR, selain itu 0
+            $data['statusIsolir'] = $isIsolirProfile ? 1 : 0;
+            // Status berubah karena diubah langsung di router: catat tanggalnya seperti isolir/aktifkan biasa
+            if ($data['statusIsolir'] !== (int) $mikrotikDetail->statusIsolir) {
+              $data[$isIsolirProfile ? 'tglDiIsolir' : 'tglDiBuka'] = now();
+            }
+
             // Saat terisolir, profile router "ISOLIR" bukan paket pelanggan: profile & paket asli
             // dipertahankan supaya "Aktifkan" mengembalikan profile yang benar.
-            $sedangIsolir = $isIsolirProfile || (int) $mikrotikDetail->statusIsolir === 1;
+            $sedangIsolir = $isIsolirProfile;
             if (!$sedangIsolir) {
               $data['profileMikrotikUser'] = $profileName;
               if ($paket) {
@@ -547,9 +617,15 @@ class MikrotikService
             $updated++;
           } else {
             $failed++;
-            $errors[] = "{$secret['name']}: Data mikrotik detail tidak ditemukan (ID: {$secret['db_id']})";
+            $errors[] = "{$secret['name']}: Data mikrotik detail tidak ditemukan atau bukan milik server ini.";
           }
         } elseif ($secret['status'] === 'new') {
+          // Jangan buat pelanggan dobel bila username sudah terdaftar (mis. di server lain)
+          if (isset($namaTerpakai[$secret['name']])) {
+            $failed++;
+            $errors[] = "{$secret['name']}: username sudah terdaftar pada pelanggan lain, tidak dibuat ulang.";
+            continue;
+          }
           // Buat user baru dalam transaksi
           DB::transaction(function () use ($secret, $idMikrotik, $profileName, $isIsolirProfile, $idPaket, $idKategori, &$created) {
             // 1. Create User
@@ -579,11 +655,11 @@ class MikrotikService
               'idMikrotik'          => $idMikrotik,
               'idMikrotikUser'      => $secret['mikrotik_id'],
               'namaMikrotikUser'    => $secret['name'],
-              'serviceMikrotikUser' => $secret['service'],
+              'serviceMikrotikUser' => $secret['service'] ?? 'pppoe',
               'profileMikrotikUser' => $profileName,
               'idPaket'             => $idPaket,
               'idKategori'          => $idKategori,
-              'password'            => $secret['password'],
+              'password'            => $secret['password'] ?? '',
               'localAdress'         => $secret['remote_address'] ?? null,
               // Secret yang di router sedang ber-profile ISOLIR langsung tercatat terisolir
               'statusIsolir'        => $isIsolirProfile ? 1 : 0,
@@ -591,10 +667,11 @@ class MikrotikService
 
             $created++;
           });
+          $namaTerpakai->put($secret['name'], 0); // cegah dobel dalam satu batch
         }
       } catch (\Exception $e) {
         $failed++;
-        $errors[] = "{$secret['name']}: " . $e->getMessage();
+        $errors[] = "{$secret['name']}: gagal diproses (lihat log server).";
         Log::error("Sync error for secret '{$secret['name']}': " . $e->getMessage());
       }
     }

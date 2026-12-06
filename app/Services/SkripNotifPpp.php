@@ -12,6 +12,9 @@ class SkripNotifPpp
   public const MULAI = '# mryes-notif:mulai';
   public const SELESAI = '# mryes-notif:selesai';
 
+  /** @var list<string> nama profile yang gagal diproses pada pasang()/cabut() terakhir */
+  public array $gagal = [];
+
   public function __construct(private MikrotikPpp $ppp)
   {
   }
@@ -41,26 +44,41 @@ class SkripNotifPpp
     return trim(preg_replace($pola, "\n", $skrip), "\r\n");
   }
 
-  /** @return int jumlah profile yang dipasangi. @throws \RuntimeException MikroTik tidak terjangkau */
+  /** @return int jumlah profile yang berhasil dipasangi (yang gagal ada di $gagal). @throws \RuntimeException MikroTik tidak terjangkau */
   public function pasang(int $idMikrotik): int
   {
     $profil = $this->ppp->profil($idMikrotik);
+    $this->gagal = [];
+    $berhasil = 0;
     foreach ($profil as $p) {
-      $this->ppp->setSkripProfil($idMikrotik, $p['id'],
-        $this->sisipkan($p['on-up'], $this->blok($idMikrotik, 'up')),
-        $this->sisipkan($p['on-down'], $this->blok($idMikrotik, 'down')));
+      try {
+        $this->ppp->setSkripProfil($idMikrotik, $p['id'],
+          $this->sisipkan($p['on-up'], $this->blok($idMikrotik, 'up')),
+          $this->sisipkan($p['on-down'], $this->blok($idMikrotik, 'down')));
+        $berhasil++;
+      } catch (\RuntimeException $e) {
+        // Lanjut ke profile berikutnya; yang gagal dilaporkan ke pemanggil
+        $this->gagal[] = $p['name'] !== '' ? $p['name'] : $p['id'];
+      }
     }
-    return count($profil);
+    return $berhasil;
   }
 
   /** @return int jumlah profile yang diperiksa. @throws \RuntimeException MikroTik tidak terjangkau */
   public function cabut(int $idMikrotik): int
   {
     $profil = $this->ppp->profil($idMikrotik);
+    $this->gagal = [];
+    $berhasil = 0;
     foreach ($profil as $p) {
-      $this->ppp->setSkripProfil($idMikrotik, $p['id'], $this->buang($p['on-up']), $this->buang($p['on-down']));
+      try {
+        $this->ppp->setSkripProfil($idMikrotik, $p['id'], $this->buang($p['on-up']), $this->buang($p['on-down']));
+        $berhasil++;
+      } catch (\RuntimeException $e) {
+        $this->gagal[] = $p['name'] !== '' ? $p['name'] : $p['id'];
+      }
     }
-    return count($profil);
+    return $berhasil;
   }
 
   /** Escape untuk string RouterOS dalam tanda kutip ganda. */
