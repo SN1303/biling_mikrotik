@@ -204,6 +204,56 @@ class PppNotifikasiTest extends TestCase
     $this->assertStringContainsString('RIZAL', $teks);
   }
 
+  /** ODC-A → ODP P (→ ODP Q berinduk P) dan ODP R. @return array<string,int> */
+  private function topologi(): array
+  {
+    $olt = DB::table('lamtim_olts')->value('id');
+    $odc = DB::table('lamtim_odcs')->insertGetId(['idOlt' => $olt, 'kode' => 'ODCA', 'nama' => 'ODC-A']);
+    $p = DB::table('lamtim_odps')->insertGetId(['idOlt' => $olt, 'idOdc' => $odc, 'kode' => 'P', 'nama' => 'P']);
+    $q = DB::table('lamtim_odps')->insertGetId(['idOlt' => $olt, 'idOdp' => $p, 'kode' => 'Q', 'nama' => 'Q']);
+    $r = DB::table('lamtim_odps')->insertGetId(['idOlt' => $olt, 'idOdc' => $odc, 'kode' => 'R', 'nama' => 'R']);
+    return compact('p', 'q', 'r');
+  }
+
+  private function pelangganDi(string $nama, int $odp, bool $offline): void
+  {
+    PppEventTest::buatPelanggan($nama, strtolower($nama) . '@jl', $this->mt, $odp,
+      $offline ? ['ppp_online' => 0, 'ppp_offline_sejak' => now()->subMinutes(15)] : ['ppp_online' => 1]);
+  }
+
+  public function test_dugaan_putus_di_odp_induk(): void
+  {
+    ['p' => $p, 'q' => $q, 'r' => $r] = $this->topologi();
+    $this->pelangganDi('P1', $p, true);
+    $this->pelangganDi('Q1', $q, true);
+    $this->pelangganDi('Q2', $q, true);
+    $this->pelangganDi('R1', $r, false);
+    $this->pelangganDi('R2', $r, false);
+    $teks = $this->jalankan();
+    $this->assertStringContainsString('DUGAAN PUTUS JALUR', $teks);
+    $this->assertStringContainsString('ODP P</b>: 3 dari 3 pelanggan offline di 2 cabang', $teks);
+    $this->assertStringNotContainsString('ODC ODC-A</b>:', $teks); // cabang R masih online
+  }
+
+  public function test_dugaan_putus_hanya_simpul_teratas(): void
+  {
+    ['p' => $p, 'q' => $q, 'r' => $r] = $this->topologi();
+    $this->pelangganDi('P1', $p, true);
+    $this->pelangganDi('Q1', $q, true);
+    $this->pelangganDi('R1', $r, true);
+    $teks = $this->jalankan();
+    $this->assertStringContainsString('ODC ODC-A</b>: 3 dari 3 pelanggan offline di 2 cabang', $teks);
+    $this->assertStringNotContainsString('ODP P</b>:', $teks); // sudah tercakup ODC-A
+  }
+
+  public function test_odp_tak_berhubungan_bukan_putus_jalur(): void
+  {
+    // Dua ODP beda jalur mati bersamaan: OLT punya 2 cabang offline, tapi mayoritas pelanggannya online
+    $this->offline('RIZAL', 15);
+    $this->offline('BAGOS', 15);
+    $this->assertStringNotContainsString('DUGAAN PUTUS JALUR', $this->jalankan());
+  }
+
   public function test_online_lagi_hanya_yang_dikabari(): void
   {
     DB::table('lamtim_user_mikrotik_details')->where('id', $this->p['RIZAL'])

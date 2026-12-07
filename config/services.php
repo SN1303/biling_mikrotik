@@ -65,6 +65,10 @@ return [
     'url' => env('PPP_NOTIF_URL') ?: env('APP_URL'),
     'jeda_menit' => (int) env('PPP_NOTIF_JEDA_MENIT', 10),
     'ambang_massal' => (int) env('PPP_NOTIF_AMBANG_MASSAL', 3),
+    // Dugaan putus jalur (ODP induk / ODC / OLT): offline tersebar di ≥ ambang cabang
+    // dan ≥ rasio pelanggan di bawah simpul itu offline
+    'ambang_jalur' => (int) env('PPP_NOTIF_AMBANG_JALUR', 2),
+    'rasio_jalur' => (float) env('PPP_NOTIF_RASIO_JALUR', 0.5),
     'ulang_detik' => 30, // jeda sebelum mencoba lagi MikroTik yang gagal dihubungi
   ],
 

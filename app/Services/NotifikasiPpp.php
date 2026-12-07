@@ -75,7 +75,9 @@ class NotifikasiPpp
       ->pluck('total', 'id_user_mikrotik_detail')->map(fn($v) => (int) $v)->all();
 
     $teks = implode("\n" . self::GARIS . "\n", array_filter([
-      $this->kepala($offline->count(), $pulih->count()), $this->blokOffline($offline), $this->blokPulih($pulih),
+      $this->kepala($offline->count(), $pulih->count()),
+      $offline->isEmpty() ? '' : $this->blokJalur(),
+      $this->blokOffline($offline), $this->blokPulih($pulih),
     ]));
     if (!$this->telegram->kirim($teks, true)) {
       return null; // dicoba lagi menit berikutnya; penanda belum diubah
@@ -354,6 +356,89 @@ class NotifikasiPpp
         'Online' => isset($this->uptime[$p->namaMikrotikUser]) ? $this->durasi($this->uptime[$p->namaMikrotikUser]) : null,
         'Pakai' => $this->infoPemakaian($p->id),
       ]);
+    }
+    return implode("\n", $baris);
+  }
+
+  /**
+   * Dugaan putus di jalur atas: ODP induk, ODC (termasuk ODC berinduk ODC), atau OLT.
+   * Simpul ditandai bila offline di bawahnya tersebar di ≥ ambang cabang DAN ≥ rasio pelanggannya
+   * offline (dua ODP tak berhubungan yang kebetulan mati bersamaan tidak membuat OLT ditandai).
+   * Hanya simpul teratas yang dilaporkan: ODC putus tidak diulang di tiap ODP bawahnya.
+   */
+  private function blokJalur(): string
+  {
+    $odp = DB::table('lamtim_odps')->whereNull('deleted_at')->get(['id', 'nama', 'idOdp', 'idOdc', 'idOlt'])->keyBy('id');
+    $odc = DB::table('lamtim_odcs')->whereNull('deleted_at')->get(['id', 'nama', 'idOdc', 'idOlt'])->keyBy('id');
+    $olt = DB::table('lamtim_olts')->whereNull('deleted_at')->pluck('nama', 'id');
+
+    // Induk satu simpul: ODP → ODP induk, lalu ODC, lalu OLT; ODC → ODC induk, lalu OLT
+    $induk = function (string $simpul) use ($odp, $odc, $olt): ?string {
+      [$jenis, $id] = explode(':', $simpul);
+      $baris = $jenis === 'odp' ? $odp->get($id) : ($jenis === 'odc' ? $odc->get($id) : null);
+      if (!$baris) {
+        return null;
+      }
+      if ($jenis === 'odp' && $baris->idOdp && $odp->has($baris->idOdp) && $baris->idOdp != $id) {
+        return "odp:$baris->idOdp";
+      }
+      if ($baris->idOdc && $odc->has($baris->idOdc) && !($jenis === 'odc' && $baris->idOdc == $id)) {
+        return "odc:$baris->idOdc";
+      }
+      return $baris->idOlt && $olt->has($baris->idOlt) ? "olt:$baris->idOlt" : null;
+    };
+    // Rantai dari simpul ke akar; penjaga loop untuk data induk yang melingkar
+    $rantai = function (string $simpul) use ($induk): array {
+      $jalur = [$simpul];
+      while (($atas = $induk(end($jalur))) !== null && !in_array($atas, $jalur, true)) {
+        $jalur[] = $atas;
+      }
+      return $jalur;
+    };
+
+    $total = [];
+    $mati = [];
+    $cabang = [];
+    $cache = [];
+    $pelanggan = $this->layak()->whereNotNull('idOdp')->get(['id', 'idOdp', 'ppp_online']);
+    foreach ($pelanggan as $p) {
+      if (!$odp->has($p->idOdp)) {
+        continue;
+      }
+      // "self:" = pelanggan yang langsung menempel di ODP itu, dihitung sebagai satu cabang
+      $jalur = $cache[$p->idOdp] ??= array_merge(["self:$p->idOdp"], $rantai("odp:$p->idOdp"));
+      $offline = $p->ppp_online !== null && !$p->ppp_online;
+      for ($i = 1; $i < count($jalur); $i++) {
+        $total[$jalur[$i]] = ($total[$jalur[$i]] ?? 0) + 1;
+        if ($offline) {
+          $mati[$jalur[$i]] = ($mati[$jalur[$i]] ?? 0) + 1;
+          $cabang[$jalur[$i]][$jalur[$i - 1]] = true;
+        }
+      }
+    }
+
+    $ambang = (int) config('services.ppp_notif.ambang_jalur', 2);
+    $rasio = (float) config('services.ppp_notif.rasio_jalur', 0.5);
+    $tanda = array_filter(array_keys($cabang), fn($s) => count($cabang[$s]) >= $ambang && $mati[$s] / $total[$s] >= $rasio);
+    // Buang simpul yang induknya juga ditandai
+    $teratas = array_filter($tanda, fn($s) => !array_intersect(array_slice($rantai($s), 1), $tanda));
+    if (!$teratas) {
+      return '';
+    }
+    usort($teratas, fn($a, $b) => $mati[$b] <=> $mati[$a]);
+
+    $nama = function (string $simpul) use ($odp, $odc, $olt): string {
+      [$jenis, $id] = explode(':', $simpul);
+      $teks = match ($jenis) {
+        'odp' => $odp->get($id)?->nama,
+        'odc' => $odc->get($id)?->nama,
+        default => $olt->get($id),
+      };
+      return strtoupper($jenis) . ' ' . $this->e($teks);
+    };
+    $baris = ['⚠️ <b>DUGAAN PUTUS JALUR</b>'];
+    foreach ($teratas as $s) {
+      $baris[] = '📍 <b>' . $nama($s) . "</b>: {$mati[$s]} dari {$total[$s]} pelanggan offline di " . count($cabang[$s]) . ' cabang';
     }
     return implode("\n", $baris);
   }
