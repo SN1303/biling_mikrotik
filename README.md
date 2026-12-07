@@ -17,7 +17,9 @@ aplikasi biling rt rw net sederhana
 
 ## GenieACS (ONT & WiFi pelanggan)
 
-Opsional. Isi di `.env`, lalu ikuti [docs/genieacs/README.md](docs/genieacs/README.md) (membuka NBI ke VM billing; GenieACS tidak perlu ditambah apa-apa):
+Opsional. Isi di `.env`, lalu ikuti [docs/genieacs/README.md](docs/genieacs/README.md) (membuka NBI ke VM billing; GenieACS tidak perlu ditambah apa-apa).
+
+Belum punya GenieACS? Pakai GenieACS siap pakai (sudah termasuk UI multi-tab) di [SN1303/GACS-multitabV2](https://github.com/SN1303/GACS-multitabV2), lalu arahkan `GENIEACS_URL` ke NBI-nya.
 
 ```
 GENIEACS_URL=http://<ip-genieacs>:7557   # kosong = fitur ONT mati
