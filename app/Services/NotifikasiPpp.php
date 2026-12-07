@@ -36,12 +36,12 @@ class NotifikasiPpp
       return null;
     }
 
-    $baru = $this->layak()->with(['user:id,name', 'odp:id,nama'])
-      ->where('ppp_online', 0)->where('ppp_dikabari', 0)
-      ->where('ppp_offline_sejak', '<=', now()->subMinutes((int) config('services.ppp_notif.jeda_menit', 10)))
-      ->get();
-    $this->uptime = [];
-    $baru = $this->saringDenganMikrotik($baru);
+    $ambangWaktu = now()->subMinutes((int) config('services.ppp_notif.jeda_menit', 10));
+
+    // Pemicu murah: ada pelanggan offline yang belum dikabari (hindari query MikroTik tiap menit)
+    $adaKandidatBaru = $this->layak()->where('ppp_online', 0)->where('ppp_dikabari', 0)
+      ->where('ppp_offline_sejak', '<=', $ambangWaktu)->exists();
+
     // Yang sudah dikabari lalu diisolir/dinonaktifkan: bukan "online kembali", cukup lepas penandanya
     // supaya tidak menggantung (dan dikabari lagi bila nanti aktif tapi masih offline)
     // id diambil dulu: MySQL menolak UPDATE yang subquery-nya membaca tabel yang sama
@@ -49,23 +49,40 @@ class NotifikasiPpp
     Lamtim_user_mikrotik_details::whereIn('id', $lepas)->update(['ppp_dikabari' => 0]);
     $pulih = $this->layak()->with('user:id,name')->where('ppp_online', 1)->where('ppp_dikabari', 1)->get();
 
-    if ($baru->isEmpty() && $pulih->isEmpty()) {
+    if (!$adaKandidatBaru && $pulih->isEmpty()) {
       return null;
     }
+
+    // Tampilkan SEMUA yang sekarang masih offline (termasuk yang sudah pernah dikabari),
+    // bukan hanya yang baru — supaya tiap laporan memperlihatkan kondisi terkini:
+    // offline pertama tetap ikut di laporan offline ke-2, dan tetap muncul saat yang lain pulih.
+    $offline = $this->layak()->with(['user:id,name', 'odp:id,nama'])
+      ->where('ppp_online', 0)
+      ->where('ppp_offline_sejak', '<=', $ambangWaktu)
+      ->get();
+    $this->uptime = [];
+    $offline = $this->saringDenganMikrotik($offline);
+
+    // Pemicu sebenarnya setelah disaring: ada offline yang belum dikabari, atau ada yang pulih
+    $adaOfflineBaru = $offline->contains(fn($p) => !$p->ppp_dikabari);
+    if (!$adaOfflineBaru && $pulih->isEmpty()) {
+      return null;
+    }
+
     $this->pemakaian = Lamtim_ppp_traffic_bulanan::where('bulan', now()->format('Y-m'))
-      ->whereIn('id_user_mikrotik_detail', $baru->pluck('id')->merge($pulih->pluck('id')))
+      ->whereIn('id_user_mikrotik_detail', $offline->pluck('id')->merge($pulih->pluck('id')))
       ->selectRaw('id_user_mikrotik_detail, bytes_in + bytes_out AS total')
       ->pluck('total', 'id_user_mikrotik_detail')->map(fn($v) => (int) $v)->all();
 
     $teks = implode("\n" . self::GARIS . "\n", array_filter([
-      $this->kepala($baru->count(), $pulih->count()), $this->blokOffline($baru), $this->blokPulih($pulih),
+      $this->kepala($offline->count(), $pulih->count()), $this->blokOffline($offline), $this->blokPulih($pulih),
     ]));
     if (!$this->telegram->kirim($teks, true)) {
       return null; // dicoba lagi menit berikutnya; penanda belum diubah
     }
 
     // Bersyarat: laporan up/down yang datang selama Telegram mengirim tidak boleh tertimpa
-    Lamtim_user_mikrotik_details::whereIn('id', $baru->pluck('id'))->where('ppp_online', 0)->update(['ppp_dikabari' => 1]);
+    Lamtim_user_mikrotik_details::whereIn('id', $offline->pluck('id'))->where('ppp_online', 0)->update(['ppp_dikabari' => 1]);
     Lamtim_user_mikrotik_details::whereIn('id', $pulih->pluck('id'))->where('ppp_online', 1)->update(['ppp_dikabari' => 0, 'ppp_offline_sejak' => null]);
     return $teks;
   }

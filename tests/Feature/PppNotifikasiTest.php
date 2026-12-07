@@ -176,7 +176,32 @@ class PppNotifikasiTest extends TestCase
     $teks = $this->jalankan();
     $this->assertStringContainsString('3 dari 4', $teks);
     $this->assertStringContainsString('SUMILAN', $teks);
-    $this->assertStringNotContainsString('RIZAL', $teks);
+    // Yang masih offline tetap ikut ditampilkan meski sudah pernah dikabari (kondisi terkini)
+    $this->assertStringContainsString('RIZAL', $teks);
+    $this->assertStringContainsString('DALIJO', $teks);
+  }
+
+  public function test_offline_lama_tetap_ikut_saat_ada_offline_baru(): void
+  {
+    // Offline pertama sudah dikabari & masih offline; lalu ada offline baru → laporan harus memuat keduanya
+    $this->offline('RIZAL', 30, ['ppp_dikabari' => 1]);
+    $this->offline('BAGOS', 11);
+    $teks = $this->jalankan();
+    $this->assertStringContainsString('BAGOS', $teks);
+    $this->assertStringContainsString('RIZAL', $teks);
+  }
+
+  public function test_masih_offline_tetap_ikut_saat_ada_yang_pulih(): void
+  {
+    // Satu masih offline (sudah dikabari), satu pulih → laporan harus memuat blok offline DAN online kembali
+    $this->offline('RIZAL', 30, ['ppp_dikabari' => 1]);
+    DB::table('lamtim_user_mikrotik_details')->where('id', $this->p['BAGOS'])
+      ->update(['ppp_online' => 1, 'ppp_dikabari' => 1, 'ppp_offline_sejak' => now()->subMinutes(20)]);
+    $teks = $this->jalankan();
+    $this->assertStringContainsString('ONLINE KEMBALI', $teks);
+    $this->assertStringContainsString('BAGOS', $teks);
+    $this->assertStringContainsString('PELANGGAN OFFLINE', $teks);
+    $this->assertStringContainsString('RIZAL', $teks);
   }
 
   public function test_online_lagi_hanya_yang_dikabari(): void
