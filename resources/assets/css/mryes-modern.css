@@ -13,7 +13,7 @@ html.light-style {
   --mryes-primary-hover: #1d4ed8;
   --mryes-primary-light: #eff6ff;
   --mryes-primary-border: #bfdbfe;
-  
+
   --mryes-cyan: #0ea5e9;
   --mryes-emerald: #10b981;
   --mryes-amber: #f59e0b;
@@ -26,7 +26,7 @@ html.light-style {
   --mryes-surface: #ffffff;
   --mryes-border: #e2e8f0;
   --mryes-border-subtle: #f1f5f9;
-  
+
   /* Text in Light Mode */
   --mryes-text-primary: #0f172a;
   --mryes-text-secondary: #475569;
@@ -52,7 +52,7 @@ html.dark-style {
   --mryes-surface: #1e293b;
   --mryes-border: rgba(255, 255, 255, 0.1);
   --mryes-border-subtle: rgba(255, 255, 255, 0.05);
-  
+
   /* Text in Dark Mode */
   --mryes-text-primary: #f8fafc;
   --mryes-text-secondary: #94a3b8;
@@ -75,12 +75,29 @@ html.dark-style {
 /* ==========================================================================
    GLOBAL TYPOGRAPHY & RESET
    ========================================================================== */
-body, 
-h1, h2, h3, h4, h5, h6,
-.h1, .h2, .h3, .h4, .h5, .h6,
-.form-control, .form-select, .form-label,
-.btn, .table, .dropdown-menu, .modal,
-.menu-link, .nav-link, .badge {
+body,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.h1,
+.h2,
+.h3,
+.h4,
+.h5,
+.h6,
+.form-control,
+.form-select,
+.form-label,
+.btn,
+.table,
+.dropdown-menu,
+.modal,
+.menu-link,
+.nav-link,
+.badge {
   font-family: var(--mryes-font-sans) !important;
   letter-spacing: -0.01em;
 }
@@ -123,9 +140,11 @@ body {
 .bg-menu-theme .layout-menu-toggle {
   color: var(--mryes-sidebar-toggle) !important;
 }
+
 .bg-menu-theme .layout-menu-toggle svg {
   fill: var(--mryes-sidebar-toggle) !important;
 }
+
 .bg-menu-theme .layout-menu-toggle:hover svg {
   fill: var(--mryes-sidebar-brand) !important;
 }
@@ -151,33 +170,34 @@ body {
 }
 
 /* Menu Hover */
-.bg-menu-theme .menu-item:not(.active) > .menu-link:hover {
+.bg-menu-theme .menu-item:not(.active)>.menu-link:hover {
   background-color: var(--mryes-sidebar-hover) !important;
   color: var(--mryes-sidebar-brand) !important;
 }
 
-.bg-menu-theme .menu-item:not(.active) > .menu-link:hover .menu-icon {
+.bg-menu-theme .menu-item:not(.active)>.menu-link:hover .menu-icon {
   color: var(--mryes-primary) !important;
 }
 
 /* Active Main Menu Item */
-.bg-menu-theme .menu-item.active > .menu-link:not(.menu-toggle) {
+.bg-menu-theme .menu-item.active>.menu-link:not(.menu-toggle) {
   background: linear-gradient(135deg, #2563eb 0%, #0284c7 100%) !important;
   color: #ffffff !important;
   font-weight: 600 !important;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28) !important;
 }
 
-.bg-menu-theme .menu-item.active > .menu-link:not(.menu-toggle) .menu-icon {
+.bg-menu-theme .menu-item.active>.menu-link:not(.menu-toggle) .menu-icon {
   color: #ffffff !important;
 }
 
 /* Open toggle menu item */
-.bg-menu-theme .menu-item.open > .menu-link.menu-toggle {
+.bg-menu-theme .menu-item.open>.menu-link.menu-toggle {
   background-color: var(--mryes-sidebar-hover) !important;
   color: var(--mryes-sidebar-brand) !important;
 }
-.bg-menu-theme .menu-item.open > .menu-link.menu-toggle .menu-icon {
+
+.bg-menu-theme .menu-item.open>.menu-link.menu-toggle .menu-icon {
   color: var(--mryes-primary) !important;
 }
 
@@ -185,32 +205,34 @@ body {
 .bg-menu-theme .menu-toggle::after {
   color: var(--mryes-text-muted) !important;
 }
-.bg-menu-theme .menu-item.open > .menu-toggle::after,
-.bg-menu-theme .menu-item.active > .menu-toggle::after {
+
+.bg-menu-theme .menu-item.open>.menu-toggle::after,
+.bg-menu-theme .menu-item.active>.menu-toggle::after {
   color: var(--mryes-sidebar-brand) !important;
 }
 
 /* Submenu items */
-.bg-menu-theme .menu-sub > .menu-item > .menu-link {
+.bg-menu-theme .menu-sub>.menu-item>.menu-link {
   color: var(--mryes-sidebar-text) !important;
 }
 
-.bg-menu-theme .menu-sub > .menu-item > .menu-link:hover {
+.bg-menu-theme .menu-sub>.menu-item>.menu-link:hover {
   color: var(--mryes-sidebar-brand) !important;
   background-color: var(--mryes-sidebar-hover) !important;
 }
 
-.bg-menu-theme .menu-sub > .menu-item.active > .menu-link {
+.bg-menu-theme .menu-sub>.menu-item.active>.menu-link {
   background-color: var(--mryes-sidebar-hover) !important;
   color: var(--mryes-primary) !important;
   font-weight: 700 !important;
 }
 
 /* Submenu bullet dot */
-.bg-menu-theme .menu-sub > .menu-item > .menu-link:before {
+.bg-menu-theme .menu-sub>.menu-item>.menu-link:before {
   background-color: var(--mryes-text-muted) !important;
 }
-.bg-menu-theme .menu-sub > .menu-item.active > .menu-link:before {
+
+.bg-menu-theme .menu-sub>.menu-item.active>.menu-link:before {
   background-color: var(--mryes-primary) !important;
   box-shadow: 0 0 6px rgba(37, 99, 235, 0.5) !important;
 }
@@ -224,11 +246,16 @@ body {
 /* Sidebar hanya gulir vertikal; cegah scrollbar horizontal di bawah menu */
 .layout-menu .menu-inner {
   overflow-x: hidden !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding-bottom: 0.5rem;
 }
+
 #layout-menu::-webkit-scrollbar,
 .menu-inner::-webkit-scrollbar {
   width: 5px;
 }
+
 #layout-menu::-webkit-scrollbar-thumb,
 .menu-inner::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
@@ -278,10 +305,12 @@ body {
     transform: scale(0.95);
     box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
   }
+
   70% {
     transform: scale(1);
     box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
   }
+
   100% {
     transform: scale(0.95);
     box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
@@ -321,6 +350,7 @@ body {
 .metric-card {
   transition: transform 0.2s ease, box-shadow 0.2s ease !important;
 }
+
 .metric-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.08) !important;
@@ -384,13 +414,14 @@ html.dark-style .mryes-hero-banner .hero-date {
 /* ==========================================================================
    SIDEBAR — RAPI: SPASI HEADER, BADGE, FOOTER PROFIL & MODE COLLAPSED
    ========================================================================== */
-.bg-menu-theme .menu-inner > .menu-header {
+.bg-menu-theme .menu-inner>.menu-header {
   margin-top: 0.85rem !important;
   margin-bottom: 0.15rem !important;
   padding-top: 0.25rem !important;
   padding-bottom: 0.25rem !important;
 }
-.bg-menu-theme .menu-inner > .menu-header:first-child {
+
+.bg-menu-theme .menu-inner>.menu-header:first-child {
   margin-top: 0.35rem !important;
 }
 
@@ -408,7 +439,8 @@ html.dark-style .mryes-hero-banner .hero-date {
   padding: 0.2rem 0.45rem !important;
   line-height: 1 !important;
 }
-.bg-menu-theme .menu-item.active > .menu-link .sidebar-count-badge {
+
+.bg-menu-theme .menu-item.active>.menu-link .sidebar-count-badge {
   background: #ffffff !important;
   color: #dc2626 !important;
 }
@@ -429,6 +461,7 @@ html.dark-style .mryes-hero-banner .hero-date {
   border-color: var(--mryes-sidebar-border) !important;
   overflow: visible !important;
 }
+
 .sidebar-user-avatar {
   width: 32px;
   height: 32px;
@@ -441,13 +474,16 @@ html.dark-style .mryes-hero-banner .hero-date {
   font-size: 0.8rem;
   background: linear-gradient(135deg, #2563eb, #0ea5e9);
 }
+
 .sidebar-user-meta {
   line-height: 1.2;
 }
+
 .sidebar-user-name {
   font-size: 0.8125rem;
   color: var(--mryes-sidebar-brand);
 }
+
 .sidebar-user-role {
   font-size: 0.7rem;
   color: var(--mryes-text-muted);
@@ -455,13 +491,15 @@ html.dark-style .mryes-hero-banner .hero-date {
 
 /* Sidebar collapsed (desktop): sembunyikan teks footer & badge agar tidak meluber */
 @media (min-width: 1200px) {
+
   .layout-menu-collapsed:not(.layout-menu-hover) .sidebar-user-meta,
   .layout-menu-collapsed:not(.layout-menu-hover) .sidebar-footer-actions,
   .layout-menu-collapsed:not(.layout-menu-hover) .bg-menu-theme .sidebar-count-badge,
   .layout-menu-collapsed:not(.layout-menu-hover) .bg-menu-theme .sidebar-external-icon {
     display: none !important;
   }
-  .layout-menu-collapsed:not(.layout-menu-hover) .sidebar-user-footer > .d-flex {
+
+  .layout-menu-collapsed:not(.layout-menu-hover) .sidebar-user-footer>.d-flex {
     justify-content: center !important;
   }
 }
@@ -560,26 +598,109 @@ html.dark-style .mryes-hero-banner .hero-date {
 }
 
 /* Role Badges */
-.badge-role-1 { background-color: #f3e8ff !important; color: #7e22ce !important; border: 1px solid #d8b4fe !important; }
-.badge-role-2 { background-color: #eff6ff !important; color: #1d4ed8 !important; border: 1px solid #bfdbfe !important; }
-.badge-role-3 { background-color: #ecfdf5 !important; color: #047857 !important; border: 1px solid #a7f3d0 !important; }
-.badge-role-4 { background-color: #fffbeb !important; color: #b45309 !important; border: 1px solid #fde68a !important; }
-.badge-role-6 { background-color: #ecfeff !important; color: #0e7490 !important; border: 1px solid #a5f3fc !important; }
+.badge-role-1 {
+  background-color: #f3e8ff !important;
+  color: #7e22ce !important;
+  border: 1px solid #d8b4fe !important;
+}
+
+.badge-role-2 {
+  background-color: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border: 1px solid #bfdbfe !important;
+}
+
+.badge-role-3 {
+  background-color: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1px solid #a7f3d0 !important;
+}
+
+.badge-role-4 {
+  background-color: #fffbeb !important;
+  color: #b45309 !important;
+  border: 1px solid #fde68a !important;
+}
+
+.badge-role-6 {
+  background-color: #ecfeff !important;
+  color: #0e7490 !important;
+  border: 1px solid #a5f3fc !important;
+}
+
 /* Mode gelap: latar transparan berwarna, teks terang */
-html.dark-style .badge-role-1 { background-color: rgba(168, 85, 247, 0.16) !important; color: #d8b4fe !important; border-color: rgba(168, 85, 247, 0.35) !important; }
-html.dark-style .badge-role-2 { background-color: rgba(59, 130, 246, 0.16) !important; color: #93c5fd !important; border-color: rgba(59, 130, 246, 0.35) !important; }
-html.dark-style .badge-role-3 { background-color: rgba(16, 185, 129, 0.16) !important; color: #6ee7b7 !important; border-color: rgba(16, 185, 129, 0.35) !important; }
-html.dark-style .badge-role-4 { background-color: rgba(245, 158, 11, 0.16) !important; color: #fcd34d !important; border-color: rgba(245, 158, 11, 0.35) !important; }
-html.dark-style .badge-role-6 { background-color: rgba(6, 182, 212, 0.16) !important; color: #67e8f9 !important; border-color: rgba(6, 182, 212, 0.35) !important; }
-html.dark-style .badge-role-7 { background-color: rgba(99, 102, 241, 0.16) !important; color: #a5b4fc !important; border-color: rgba(99, 102, 241, 0.35) !important; }
+html.dark-style .badge-role-1 {
+  background-color: rgba(168, 85, 247, 0.16) !important;
+  color: #d8b4fe !important;
+  border-color: rgba(168, 85, 247, 0.35) !important;
+}
+
+html.dark-style .badge-role-2 {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+  color: #93c5fd !important;
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+html.dark-style .badge-role-3 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  color: #6ee7b7 !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark-style .badge-role-4 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  color: #fcd34d !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+html.dark-style .badge-role-6 {
+  background-color: rgba(6, 182, 212, 0.16) !important;
+  color: #67e8f9 !important;
+  border-color: rgba(6, 182, 212, 0.35) !important;
+}
+
+html.dark-style .badge-role-7 {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+  color: #a5b4fc !important;
+  border-color: rgba(99, 102, 241, 0.35) !important;
+}
 
 /* Status Badges */
-.badge-status-active { background-color: #ecfdf5 !important; color: #047857 !important; border: 1px solid #a7f3d0 !important; }
-.badge-status-inactive { background-color: #fef2f2 !important; color: #b91c1c !important; border: 1px solid #fecaca !important; }
-.badge-status-partial { background-color: #fffbeb !important; color: #b45309 !important; border: 1px solid #fde68a !important; }
-html.dark-style .badge-status-active { background-color: rgba(16, 185, 129, 0.16) !important; color: #6ee7b7 !important; border-color: rgba(16, 185, 129, 0.35) !important; }
-html.dark-style .badge-status-inactive { background-color: rgba(239, 68, 68, 0.16) !important; color: #fca5a5 !important; border-color: rgba(239, 68, 68, 0.35) !important; }
-html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.16) !important; color: #fcd34d !important; border-color: rgba(245, 158, 11, 0.35) !important; }
+.badge-status-active {
+  background-color: #ecfdf5 !important;
+  color: #047857 !important;
+  border: 1px solid #a7f3d0 !important;
+}
+
+.badge-status-inactive {
+  background-color: #fef2f2 !important;
+  color: #b91c1c !important;
+  border: 1px solid #fecaca !important;
+}
+
+.badge-status-partial {
+  background-color: #fffbeb !important;
+  color: #b45309 !important;
+  border: 1px solid #fde68a !important;
+}
+
+html.dark-style .badge-status-active {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  color: #6ee7b7 !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark-style .badge-status-inactive {
+  background-color: rgba(239, 68, 68, 0.16) !important;
+  color: #fca5a5 !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+
+html.dark-style .badge-status-partial {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  color: #fcd34d !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
 
 /* ==========================================================================
    BUTTONS & FORMS
@@ -609,13 +730,15 @@ html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.1
   border-color: var(--mryes-border) !important;
   color: var(--mryes-primary) !important;
 }
+
 .btn-outline-primary:hover {
   background-color: var(--mryes-primary-light) !important;
   border-color: var(--mryes-primary-border) !important;
   color: var(--mryes-primary) !important;
 }
 
-.form-control, .form-select {
+.form-control,
+.form-select {
   border: 1px solid var(--mryes-border) !important;
   border-radius: 8px !important;
   padding: 0.5rem 0.85rem !important;
@@ -624,7 +747,8 @@ html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.1
   transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
-.form-control:focus, .form-select:focus {
+.form-control:focus,
+.form-select:focus {
   border-color: var(--mryes-primary) !important;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
 }
@@ -667,6 +791,7 @@ html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.1
 }
 
 @media (max-width: 1199.98px) {
+
   /* Kontainer layout di mobile */
   .layout-page {
     padding-top: 0 !important;
@@ -674,10 +799,11 @@ html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.1
 }
 
 @media (max-width: 767.98px) {
+
   /* Padding container konten di mobile agar pas dan tidak mepet tepi */
-  .content-wrapper > .container-p-y,
-  .content-wrapper > .container-fluid,
-  .content-wrapper > .container-xxl {
+  .content-wrapper>.container-p-y,
+  .content-wrapper>.container-fluid,
+  .content-wrapper>.container-xxl {
     padding-left: 10px !important;
     padding-right: 10px !important;
     padding-top: 10px !important;
@@ -688,6 +814,7 @@ html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.1
   .card .card-header {
     padding: 0.875rem 1rem !important;
   }
+
   .card .card-body {
     padding: 0.875rem 1rem !important;
   }
@@ -696,25 +823,30 @@ html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.1
   .card-datatable {
     padding: 0.25rem !important;
   }
+
   .dataTables_wrapper .row {
     margin-left: 0 !important;
     margin-right: 0 !important;
   }
+
   .dataTables_wrapper .dataTables_length,
   .dataTables_wrapper .dataTables_filter {
     text-align: left !important;
     padding: 0 !important;
     margin-bottom: 0.5rem !important;
   }
+
   .dataTables_wrapper .dataTables_filter input {
     width: 100% !important;
     margin-left: 0 !important;
   }
+
   .dataTables_wrapper .dataTables_info,
   .dataTables_wrapper .dataTables_paginate {
     text-align: center !important;
     margin-top: 0.5rem !important;
   }
+
   .dataTables_wrapper .dataTables_paginate .pagination {
     justify-content: center !important;
     flex-wrap: wrap !important;
@@ -725,9 +857,11 @@ html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.1
   .modal-dialog {
     margin: 0.5rem !important;
   }
+
   .modal-content {
     border-radius: 12px !important;
   }
+
   .modal-header,
   .modal-footer {
     padding: 0.875rem 1rem !important;
@@ -735,13 +869,16 @@ html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.1
 }
 
 @media (max-width: 575.98px) {
+
   /* Metric card responsif 2x2 */
   .metric-card .metric-label {
     font-size: 0.72rem !important;
   }
+
   .metric-card .metric-value {
     font-size: 1.12rem !important;
   }
+
   /* Ikon hanya hiasan; di HP ruangnya untuk nominal supaya tidak bertabrakan */
   .metric-card .metric-icon-box {
     display: none !important;
@@ -755,21 +892,26 @@ html.dark-style .badge-status-partial { background-color: rgba(245, 158, 11, 0.1
 html.dark-style .bg-white {
   background-color: var(--mryes-surface) !important;
 }
+
 html.dark-style .bg-light,
 html.dark-style .bg-light-subtle,
 html.dark-style .mryes-soft-box {
   background-color: rgba(255, 255, 255, 0.04) !important;
 }
+
 html.dark-style .mryes-soft-box,
 html.dark-style .border-light {
   border-color: var(--mryes-border) !important;
 }
+
 html.dark-style .mryes-soft-box {
   border: 1px solid var(--mryes-border) !important;
 }
+
 html.dark-style .text-dark {
   color: var(--mryes-text-primary) !important;
 }
+
 html.dark-style .badge.bg-light,
 html.dark-style .badge.bg-white {
   color: var(--mryes-text-secondary) !important;
@@ -777,72 +919,136 @@ html.dark-style .badge.bg-white {
 
 /* Warna "subtle" (badge/kotak lembut) versi gelap: latar transparan berwarna, teks terang.
    Tanpa ini latarnya tetap pastel terang dan teks *-emphasis jadi putih (tidak terbaca). */
-html.dark-style .bg-primary-subtle { background-color: rgba(59, 130, 246, 0.16) !important; }
-html.dark-style .bg-success-subtle { background-color: rgba(16, 185, 129, 0.16) !important; }
-html.dark-style .bg-danger-subtle { background-color: rgba(239, 68, 68, 0.16) !important; }
-html.dark-style .bg-warning-subtle { background-color: rgba(245, 158, 11, 0.16) !important; }
-html.dark-style .bg-info-subtle { background-color: rgba(14, 165, 233, 0.16) !important; }
-html.dark-style .bg-secondary-subtle { background-color: rgba(148, 163, 184, 0.16) !important; }
-html.dark-style .border-primary-subtle { border-color: rgba(59, 130, 246, 0.35) !important; }
-html.dark-style .border-success-subtle { border-color: rgba(16, 185, 129, 0.35) !important; }
-html.dark-style .border-danger-subtle { border-color: rgba(239, 68, 68, 0.35) !important; }
-html.dark-style .border-warning-subtle { border-color: rgba(245, 158, 11, 0.35) !important; }
-html.dark-style .border-info-subtle { border-color: rgba(14, 165, 233, 0.35) !important; }
-html.dark-style .border-secondary-subtle { border-color: rgba(148, 163, 184, 0.35) !important; }
-html.dark-style .text-primary-emphasis { color: #93c5fd !important; }
-html.dark-style .text-success-emphasis { color: #6ee7b7 !important; }
-html.dark-style .text-danger-emphasis { color: #fca5a5 !important; }
-html.dark-style .text-warning-emphasis { color: #fcd34d !important; }
-html.dark-style .text-info-emphasis { color: #7dd3fc !important; }
-html.dark-style .text-secondary-emphasis { color: #cbd5e1 !important; }
+html.dark-style .bg-primary-subtle {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+}
+
+html.dark-style .bg-success-subtle {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+
+html.dark-style .bg-danger-subtle {
+  background-color: rgba(239, 68, 68, 0.16) !important;
+}
+
+html.dark-style .bg-warning-subtle {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+}
+
+html.dark-style .bg-info-subtle {
+  background-color: rgba(14, 165, 233, 0.16) !important;
+}
+
+html.dark-style .bg-secondary-subtle {
+  background-color: rgba(148, 163, 184, 0.16) !important;
+}
+
+html.dark-style .border-primary-subtle {
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+html.dark-style .border-success-subtle {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark-style .border-danger-subtle {
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+
+html.dark-style .border-warning-subtle {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+html.dark-style .border-info-subtle {
+  border-color: rgba(14, 165, 233, 0.35) !important;
+}
+
+html.dark-style .border-secondary-subtle {
+  border-color: rgba(148, 163, 184, 0.35) !important;
+}
+
+html.dark-style .text-primary-emphasis {
+  color: #93c5fd !important;
+}
+
+html.dark-style .text-success-emphasis {
+  color: #6ee7b7 !important;
+}
+
+html.dark-style .text-danger-emphasis {
+  color: #fca5a5 !important;
+}
+
+html.dark-style .text-warning-emphasis {
+  color: #fcd34d !important;
+}
+
+html.dark-style .text-info-emphasis {
+  color: #7dd3fc !important;
+}
+
+html.dark-style .text-secondary-emphasis {
+  color: #cbd5e1 !important;
+}
 
 /* Halaman Tagihan Aktif & Riwayat Lunas */
 html.dark-style .search-input-group {
   background: var(--mryes-surface) !important;
   border-color: var(--mryes-border) !important;
 }
+
 html.dark-style .table thead th,
 html.dark-style #table thead th {
   background-color: rgba(255, 255, 255, 0.04) !important;
   color: var(--mryes-text-secondary) !important;
 }
+
 html.dark-style #table tbody tr:hover {
   background-color: rgba(255, 255, 255, 0.03) !important;
 }
+
 html.dark-style .metode-card {
   background: var(--mryes-surface) !important;
   border-color: var(--mryes-border) !important;
 }
+
 html.dark-style .metode-card:hover {
   background: rgba(255, 255, 255, 0.05) !important;
 }
+
 html.dark-style .btn-quick-cash {
   background-color: var(--mryes-surface) !important;
   border-color: var(--mryes-border) !important;
   color: var(--mryes-text-primary) !important;
 }
+
 html.dark-style .btn-quick-cash:hover {
   background-color: rgba(255, 255, 255, 0.08) !important;
 }
+
 html.dark-style #cash-calculator-box {
   background: rgba(255, 255, 255, 0.04) !important;
   border-color: var(--mryes-border) !important;
 }
+
 @media (max-width: 767.98px) {
   html.dark-style #table tbody tr {
     background: var(--mryes-surface) !important;
     border-color: var(--mryes-border) !important;
   }
+
   html.dark-style .card-datatable {
     background: var(--mryes-canvas) !important;
   }
 }
+
 /* Struk/kuitansi sengaja tetap putih (meniru kertas & untuk cetak) */
 html.dark-style .bg-warning.text-dark,
 html.dark-style .bg-info.text-dark,
 html.dark-style .receipt-box .text-dark {
   color: #1e293b !important;
 }
+
 html.dark-style .receipt-box .bg-light,
 html.dark-style .receipt-box .bg-white {
   background-color: #f8fafc !important;
