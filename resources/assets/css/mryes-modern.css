@@ -796,16 +796,30 @@ html.dark-style .badge-status-partial {
   .layout-page {
     padding-top: 0 !important;
   }
+
+  /* Sidebar offcanvas HP: beri ruang scroll di bawah supaya item terakhir
+     (grup Sistem) tidak ketutup gesture-bar/tepi layar & bisa digulir penuh. */
+  .layout-menu .menu-inner {
+    padding-bottom: calc(1.75rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
 }
 
 @media (max-width: 767.98px) {
 
-  /* Padding container konten di mobile agar pas dan tidak mepet tepi */
+  /* Cegah geser horizontal di HP (stray overflow dari margin negatif .row dsb). */
+  html,
+  body {
+    overflow-x: hidden !important;
+  }
+
+  /* Padding container konten di mobile. 0.75rem = setengah gutter Bootstrap,
+     harus >= margin negatif .row (-0.75rem) biar row tidak nyembul & bikin
+     scroll horizontal. Lebih kecil dari ini (mis. 10px) = ada slider kiri-kanan. */
   .content-wrapper>.container-p-y,
   .content-wrapper>.container-fluid,
   .content-wrapper>.container-xxl {
-    padding-left: 10px !important;
-    padding-right: 10px !important;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
     padding-top: 10px !important;
     padding-bottom: 16px !important;
   }
