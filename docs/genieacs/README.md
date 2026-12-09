@@ -5,7 +5,7 @@ Halaman **ONT & WiFi** di billing membaca dan mengatur ONT pelanggan lewat NBI G
 ## 1. Isi `.env` billing
 
 ```
-GENIEACS_URL=http://172.1.10.86:7557   # alamat NBI; kosong = fitur ONT mati
+GENIEACS_URL=http://<ip-genieacs>:7557   # alamat NBI; kosong = fitur ONT mati
 GENIEACS_USER=                         # opsional, hanya bila NBI di belakang proxy ber-Basic Auth
 GENIEACS_PASS=
 GENIEACS_ONLINE_MENIT=10               # ONT dianggap online bila lapor dalam 10 menit terakhir
