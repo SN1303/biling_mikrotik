@@ -1154,7 +1154,7 @@ const CSRF = '{{ csrf_token() }}';
 const BASE = '/google-map';
 // Teknisi: OLT hanya dilihat, pelanggan hanya diubah lokasinya (server menolak sisanya, lihat routes/modules/google-map.php)
 const BOLEH_ADMIN = @json(auth()->user()->hasRole(1, 2));
-const FIELD_LOKASI_PELANGGAN = ['s-lat', 's-lng', 's-idOdp', 's-portOdp', 's-idArea', 's-keterangan'];
+const FIELD_LOKASI_PELANGGAN = ['s-lat', 's-lng', 's-idOdp', 's-portOdp', 's-idArea', 's-keterangan', 's-wa'];
 let map;
 let tileLayers = {};
 let currentLayer = 'google';

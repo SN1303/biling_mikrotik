@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Master;
 
 use App\Exports\UserExport;
 use App\Http\Controllers\Controller;
+use App\Models\Lamtim_odp;
 use App\Models\User;
 use App\Services\GoogleMapsService;
 use App\Services\MikrotikMulti;
@@ -13,6 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -354,6 +356,57 @@ class UserController extends Controller
       ->update(['statusIsolir' => $validated['status_isolir']]);
 
     return $response;
+  }
+
+  /**
+   * Lengkapi data lapangan oleh Teknisi: WA, alamat, lokasi, ODP & port.
+   * Paket, harga, tagihan, dan PPPoE tetap hanya lewat Edit (Admin).
+   */
+  public function lengkapi(string $id)
+  {
+    $query = $this->pelangganAtau404($id, ['user_detail', 'user_mikrotik']);
+    $odps = Lamtim_odp::orderBy('nama')->get(['id', 'nama']);
+    return view('content.user.lengkapi', compact('id', 'query', 'odps'));
+  }
+
+  public function simpanLengkapi(Request $request, string $id)
+  {
+    $pelanggan = $this->pelangganAtau404($id, ['user_detail', 'user_mikrotik']);
+
+    $v = $request->validate([
+      'wa' => ['nullable', 'string', 'max:100'],
+      'alamat' => ['nullable', 'string', 'max:1000'],
+      'google_map_url' => ['nullable', 'url', 'regex:/^https?:\/\//i', 'max:500'],
+      'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+      'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+      'odp' => ['nullable', 'integer', 'exists:lamtim_odps,id'],
+      'port' => ['nullable', 'integer', 'min:0', 'max:255'],
+    ]);
+    // Kolom kosong = data lama dipertahankan; menghapus data hanya lewat Edit (Admin)
+    $isi = fn (array $kolom) => array_filter($kolom, fn ($x) => $x !== null && $x !== '');
+
+    DB::transaction(function () use ($pelanggan, $v, $isi) {
+      $pelanggan->update($isi(['wa' => $v['wa'] ?? null]));
+      $pelanggan->user_detail?->update($isi(['alamat' => $v['alamat'] ?? null, 'googleMap' => $v['google_map_url'] ?? null]));
+
+      $um = $pelanggan->user_mikrotik;
+      if ($um) {
+        $data = $isi([
+          'latitude' => $v['latitude'] ?? null,
+          'longitude' => $v['longitude'] ?? null,
+          'idOdp' => $v['odp'] ?? null,
+          'portOdp' => $v['port'] ?? null,
+        ]);
+        // OLT & ODC mengikuti ODP yang dipilih
+        if (isset($data['idOdp']) && $data['idOdp'] != $um->idOdp) {
+          $odp = Lamtim_odp::find($data['idOdp']);
+          $data += ['idOlt' => $odp->idOlt, 'idOdc' => $odp->idOdc];
+        }
+        $um->update($data);
+      }
+    });
+
+    return redirect()->route('user.lengkapi', $id)->with('sukses', 'Data pelanggan disimpan.');
   }
 
   /**

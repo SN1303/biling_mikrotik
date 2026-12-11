@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Log;
 class GoogleMapClientController extends Controller
 {
     /** Kolom yang boleh diubah teknisi lewat updateClient (lihat juga standalone.blade.php). */
-    private const FIELD_LOKASI = ['latitude', 'longitude', 'idOdp', 'portOdp', 'idArea', 'keterangan'];
+    // Kolom yang boleh diubah Teknisi dari peta: data lapangan (lokasi, ODP, WA), bukan paket/PPPoE/nama
+    private const FIELD_LOKASI = ['latitude', 'longitude', 'idOdp', 'portOdp', 'idArea', 'keterangan', 'wa'];
 
     public function getClients()
     {
@@ -236,9 +237,12 @@ class GoogleMapClientController extends Controller
             }
         }
 
-        if (isset($validated['nama']) && $client->user) {
-            $userUpdate = ['name' => $validated['nama']];
-            if (isset($validated['wa'])) $userUpdate['wa'] = $validated['wa'];
+        // WA tidak lagi menumpang pada nama: Teknisi boleh ubah WA tanpa mengirim nama
+        $userUpdate = array_filter([
+            'name' => $validated['nama'] ?? null,
+            'wa' => $validated['wa'] ?? null,
+        ], fn ($x) => $x !== null && $x !== '');
+        if ($userUpdate && $client->user) {
             $client->user->update($userUpdate);
         }
 

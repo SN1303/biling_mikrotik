@@ -187,9 +187,9 @@ class StaffController extends Controller
       1 => ['Super Admin', ['Akses penuh: Pelanggan, MikroTik, Tagihan, Pemetaan, Manajemen Staf, Pengaturan']],
       2 => ['Admin', ['Pelanggan (tambah/edit)', 'MikroTik & Pemetaan', 'Tagihan & Generate Invoice', 'Pengaturan server (MikroTik, OLT, Paket)']],
       3 => ['Bendahara', ['Dashboard keuangan & arus kas', 'Tagihan & Generate Invoice', 'Rekap Kas & Riwayat Pembayaran']],
-      4 => ['Teknisi', ['Daftar Pelanggan (alamat, WA, foto)', 'Peta Jaringan (lokasi pelanggan & ODP)', 'Pemakaian Bandwidth Bulan Ini']],
+      4 => ['Teknisi', ['Daftar Pelanggan (alamat, WA, foto)', 'Lengkapi data pelanggan (WA, alamat, lokasi, ODP)', 'Peta Jaringan (lokasi pelanggan & ODP)', 'Pemakaian Bandwidth Bulan Ini']],
       6 => ['Kolektor', ['Daftar tagihan: tab Belum Bayar', 'Tab Sudah Bayar / cicilan bulan ini']],
-      7 => ['Teknisi & Kolektor', ['Daftar Pelanggan (alamat, WA, foto)', 'Peta Jaringan (lokasi pelanggan & ODP)', 'Pemakaian Bandwidth Bulan Ini', 'Penagihan: tab Belum Bayar & Sudah Bayar']],
+      7 => ['Teknisi & Kolektor', ['Daftar Pelanggan (alamat, WA, foto)', 'Lengkapi data pelanggan (WA, alamat, lokasi, ODP)', 'Peta Jaringan (lokasi pelanggan & ODP)', 'Pemakaian Bandwidth Bulan Ini', 'Penagihan: tab Belum Bayar & Sudah Bayar']],
       default => ['Staf', ['Dashboard']],
     };
   }

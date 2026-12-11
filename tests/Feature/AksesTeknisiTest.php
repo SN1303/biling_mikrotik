@@ -121,14 +121,14 @@ class AksesTeknisiTest extends TestCase
     $this->masukSebagai($role);
     $this->putJson("/google-map/client/{$this->client}", [
       'latitude' => -5.5, 'longitude' => 105.5, 'idOdp' => $this->odp, 'portOdp' => 3,
-      'idPaket' => $this->paketLain, 'status' => 'isolir', 'nama' => 'Diganti',
+      'idPaket' => $this->paketLain, 'status' => 'isolir', 'nama' => 'Diganti', 'wa' => '0899',
     ])->assertOk();
 
     $this->assertDatabaseHas('lamtim_user_mikrotik_details', [
       'id' => $this->client, 'latitude' => -5.5, 'longitude' => 105.5, 'idOdp' => $this->odp, 'portOdp' => 3,
       'idPaket' => $this->paket, 'status' => 'online', 'statusIsolir' => 0,
     ]);
-    $this->assertDatabaseHas('users', ['id' => $this->pelanggan, 'name' => 'Budi']);
+    $this->assertDatabaseHas('users', ['id' => $this->pelanggan, 'name' => 'Budi', 'wa' => '0899']);
   }
 
   #[DataProvider('peranLapangan')]

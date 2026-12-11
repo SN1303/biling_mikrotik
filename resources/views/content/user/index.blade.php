@@ -41,6 +41,11 @@
                     <i class="mdi mdi-pencil-outline me-1"></i> Edit
                   </a>`;
               @endif
+              @if(auth()->user()->hasRole(4,7))
+              actions += `<a class="dropdown-item fw-bold" href="/user/${data}/lengkapi">
+                    <i class="mdi mdi-account-edit-outline me-1"></i> Lengkapi Data
+                  </a>`;
+              @endif
               @if(auth()->user()->hasRole(1,2,4,7) && app(\App\Services\GenieAcsService::class)->aktif())
               actions += `<a class="dropdown-item fw-bold" href="/pelanggan/${data}/ont">
                     <i class="mdi mdi-router-wireless me-1"></i> ONT &amp; WiFi
