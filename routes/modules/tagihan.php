@@ -15,6 +15,10 @@ Route::prefix('tagihan')->as('tagihan.')->controller(TagihanController::class)->
 
     // Pembatalan pembayaran hanya oleh Super Admin, Admin, Bendahara
     Route::post('/batal-pembayaran/{id}', 'batalPembayaran')->name('batal-pembayaran');
+
+    // Setoran tunai kolektor dicatat oleh Admin/Bendahara, bukan oleh kolektor sendiri
+    Route::post('/setoran', 'simpanSetoran')->name('setoran.simpan');
+    Route::delete('/setoran/{id}', 'batalSetoran')->whereNumber('id')->name('setoran.batal');
   });
 
   // Hapus tagihan hanya Super Admin & Admin (role 1, 2)
@@ -23,6 +27,9 @@ Route::prefix('tagihan')->as('tagihan.')->controller(TagihanController::class)->
   });
 
   Route::get('/data/json', 'json')->name('json');
+
+  // Kolektor (6, 7) hanya melihat rekap miliknya sendiri; dibatasi di controller
+  Route::get('/rekap-kolektor', 'rekapKolektor')->name('rekap-kolektor');
 
   // Kasir: semua role penagihan (1, 2, 3, 6, 7)
   Route::post('/bayar/{id}', 'bayar')->name('bayar');

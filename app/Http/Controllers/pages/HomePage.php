@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Lamtim_mikrotik;
 use App\Models\Lamtim_tagihans;
 use App\Models\Lamtim_paket;
+use App\Models\Lamtim_setoran;
 use App\Models\Lamtim_transaksi;
 use App\Models\Lamtim_ppp_traffic_bulanan;
 use Illuminate\Http\Request;
@@ -62,6 +63,8 @@ class HomePage extends Controller
           'jumlah_sudah' => Lamtim_tagihans::where('statusBayar', 1)
             ->whereBetween('tglBayar', [now()->startOfMonth(), now()->endOfMonth()])->count(),
         ];
+        // Tunai yang dipegang kolektor dan belum disetor ke bendahara (sejak awal)
+        $tagihan['belum_setor'] = Lamtim_setoran::saldoPetugas((int) auth()->id())->first()->saldo ?? 0;
       }
       return view('content.pages.home', ['stats' => $stats, 'lihatUang' => false, 'tagihan' => $tagihan, 'recent_transactions' => collect(), 'monthlyRevenue' => [], 'topUsage' => $topUsage]);
     }

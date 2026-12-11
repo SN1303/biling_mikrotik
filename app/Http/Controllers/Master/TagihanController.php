@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
+use App\Models\Lamtim_setoran;
+use App\Models\User;
 use App\Repositories\TagihanRepository;
 use App\Services\TagihanService;
 use Illuminate\Http\Request;
@@ -191,6 +193,99 @@ class TagihanController extends Controller
     }
 
     return view('content.tagihan.rekap', compact('rekapBulan', 'listTahun', 'tahunDipilih'));
+  }
+
+  /**
+   * Rekap uang masuk per petugas (prosesBy) dalam satu bulan.
+   * Admin & Bendahara melihat semua petugas; Kolektor hanya miliknya sendiri.
+   */
+  public function rekapKolektor()
+  {
+    $user = auth()->user();
+    $bisaSemua = $user->hasRole(1, 2, 3);
+    $bulan = min(12, max(1, (int) request('bulan', date('n'))));
+    $tahun = min(2100, max(2000, (int) request('tahun', date('Y'))));
+    $idPetugas = $bisaSemua ? (int) request('petugas', 0) : (int) $user->id;
+
+    $awal = \Carbon\Carbon::create($tahun, $bulan, 1)->startOfDay();
+
+    // Transaksi dibatalkan (soft delete) dan paket gratis (nominal 0) tidak dihitung
+    $dasar = DB::table('lamtim_transaksis as t')
+      ->whereNull('t.deleted_at')
+      ->where(fn ($q) => $q->whereNull('t.metodeBayar')->orWhere('t.metodeBayar', '<>', 'gratis'))
+      ->whereBetween('t.tglBayar', [$awal, $awal->copy()->endOfMonth()])
+      ->when(!$bisaSemua, fn ($q) => $q->where('t.prosesBy', $user->id));
+
+    // Nama diambil dari users (nama terkini); prosesNama hanya cadangan untuk data lama
+    $rekap = (clone $dasar)
+      ->leftJoin('users as u', 'u.id', '=', 't.prosesBy')
+      ->groupBy('t.prosesBy')
+      ->selectRaw("
+        t.prosesBy as id,
+        COALESCE(MAX(u.name), MAX(t.prosesNama), 'Tanpa Petugas') as nama,
+        COUNT(*) as jumlah,
+        SUM(CASE WHEN t.metodeBayar = 'cod' THEN t.total ELSE 0 END) as tunai,
+        SUM(CASE WHEN t.metodeBayar = 'cod' THEN 0 ELSE t.total END) as non_tunai,
+        SUM(t.total) as total
+      ")
+      ->orderByDesc('total')
+      ->get();
+
+    $detail = collect();
+    if ($idPetugas > 0) {
+      $detail = (clone $dasar)
+        ->where('t.prosesBy', $idPetugas)
+        ->leftJoin('users as p', 'p.id', '=', 't.idUser')
+        ->orderByDesc('t.tglBayar')
+        ->get(['t.tglBayar', 'p.name as pelanggan', 't.metodeBayar', 't.total', 't.keterangan']);
+    }
+
+    $tahunAwal = (int) (DB::table('lamtim_transaksis')->min(DB::raw('YEAR(tglBayar)')) ?: date('Y'));
+    $listTahun = range(max((int) date('Y'), $tahun), min($tahunAwal, $tahun));
+
+    // Saldo belum disetor dihitung sejak awal, tidak terikat filter bulan
+    $saldo = Lamtim_setoran::saldoPetugas($bisaSemua ? null : (int) $user->id);
+    $setoran = Lamtim_setoran::with('petugas:id,name', 'pencatat:id,name')
+      ->whereBetween('tglSetor', [$awal->toDateString(), $awal->copy()->endOfMonth()->toDateString()])
+      ->when(!$bisaSemua, fn ($q) => $q->where('idPetugas', $user->id))
+      ->when($bisaSemua && $idPetugas > 0, fn ($q) => $q->where('idPetugas', $idPetugas))
+      ->orderByDesc('tglSetor')->orderByDesc('id')
+      ->get();
+    $listPetugas = $bisaSemua ? User::whereIn('idRole', [1, 2, 3, 4, 6, 7])->orderBy('name')->pluck('name', 'id') : collect();
+
+    return view('content.tagihan.rekap_kolektor', compact(
+      'rekap', 'detail', 'bulan', 'tahun', 'idPetugas', 'bisaSemua', 'listTahun', 'saldo', 'setoran', 'listPetugas'
+    ));
+  }
+
+  /** Catat setoran tunai petugas (Admin & Bendahara). Tidak boleh melebihi saldo belum disetor. */
+  public function simpanSetoran(Request $request)
+  {
+    $data = $request->validate([
+      'idPetugas' => ['required', 'integer', Rule::exists('users', 'id')->whereIn('idRole', [1, 2, 3, 4, 6, 7])],
+      'jumlah' => ['required', 'integer', 'min:1', 'max:1000000000'],
+      'tglSetor' => ['required', 'date', 'before_or_equal:today'],
+      'catatan' => ['nullable', 'string', 'max:500'],
+    ]);
+
+    $saldo = Lamtim_setoran::saldoPetugas((int) $data['idPetugas'])->first()->saldo ?? 0;
+    if ($data['jumlah'] > $saldo) {
+      return back()->withInput()->withErrors(['jumlah' => 'Melebihi saldo belum disetor (Rp ' . number_format($saldo, 0, ',', '.') . ').']);
+    }
+
+    Lamtim_setoran::create($data + ['dicatatOleh' => auth()->id()]);
+
+    return back()->with('sukses', 'Setoran Rp ' . number_format($data['jumlah'], 0, ',', '.') . ' dicatat.');
+  }
+
+  /** Batalkan setoran salah catat: disimpan dengan deleted_at + batalOleh. */
+  public function batalSetoran(int $id)
+  {
+    $setoran = Lamtim_setoran::findOrFail($id);
+    $setoran->update(['batalOleh' => auth()->user()->name]);
+    $setoran->delete();
+
+    return back()->with('sukses', 'Setoran dibatalkan.');
   }
   /**
    * Bayar tagihan

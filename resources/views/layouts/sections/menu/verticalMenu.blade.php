@@ -19,7 +19,7 @@ if ($currentUser && $currentUser->hasRole(1, 2, 3, 6, 7)) {
 $isPetaMapping = request()->is('user/list/mapping') || request()->is('user/show/map') || request()->is('area*');
 $isPerangkat   = request()->is('olt*') || request()->is('odc*') || request()->is('odp*') || request()->is('ont*');
 $isPelangganList = request()->is('user') || (request()->is('user/*') && !request()->is('user/create') && !$isPetaMapping);
-$isTagihanAktif  = request()->is('tagihan') || (request()->is('tagihan/*') && !request()->is('tagihan/lunas') && !request()->is('tagihan/rekap') && !request()->is('tagihan/generate'));
+$isTagihanAktif  = request()->is('tagihan') || (request()->is('tagihan/*') && !request()->is('tagihan/lunas') && !request()->is('tagihan/rekap') && !request()->is('tagihan/rekap-kolektor') &&!request()->is('tagihan/generate'));
 @endphp
 
 <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
@@ -76,6 +76,12 @@ $isTagihanAktif  = request()->is('tagihan') || (request()->is('tagihan/*') && !r
       <a href="{{ route('tagihan.lunas') }}" class="menu-link">
         <i class="menu-icon tf-icons mdi mdi-check-decagram-outline"></i>
         <div>Riwayat Lunas</div>
+      </a>
+    </li>
+    <li class="menu-item {{ request()->is('tagihan/rekap-kolektor') ? 'active' : '' }}">
+      <a href="{{ route('tagihan.rekap-kolektor') }}" class="menu-link">
+        <i class="menu-icon tf-icons mdi mdi-account-cash-outline"></i>
+        <div>Rekap Kolektor</div>
       </a>
     </li>
     @if($currentUser->hasRole(1, 2, 3))

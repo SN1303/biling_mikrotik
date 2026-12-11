@@ -551,8 +551,9 @@ if ($hour >= 5 && $hour < 11) {
 
 <!-- Operational Quick Navigation Grid -->
 <div class="row g-2 g-sm-3">
+  @php $kolomOps = !empty($tagihan) ? 'col-md-4' : 'col-md-3'; @endphp
   @if($currentUser && $currentUser->hasRole(4, 7))
-  <div class="col-6 col-md-3">
+  <div class="col-6 {{ $kolomOps }}">
     <a href="{{ route('google-map.standalone') }}" class="card text-decoration-none h-100 metric-card p-2 p-sm-3 border">
       <div class="d-flex align-items-center gap-2 gap-sm-3">
         <div class="rounded-3 p-2 p-sm-3 bg-primary-subtle text-primary">
@@ -565,7 +566,7 @@ if ($hour >= 5 && $hour < 11) {
       </div>
     </a>
   </div>
-  <div class="col-6 col-md-3">
+  <div class="col-6 {{ $kolomOps }}">
     <a href="{{ route('user.index') }}" class="card text-decoration-none h-100 metric-card p-2 p-sm-3 border">
       <div class="d-flex align-items-center gap-2 gap-sm-3">
         <div class="rounded-3 p-2 p-sm-3 bg-info-subtle text-info">
@@ -574,6 +575,23 @@ if ($hour >= 5 && $hour < 11) {
         <div class="overflow-hidden">
           <h6 class="text-dark fw-bold mb-0 text-truncate" style="font-size: 0.875rem;">Daftar Pelanggan</h6>
           <small class="text-muted text-truncate d-none d-sm-block">Alamat, WA, foto</small>
+        </div>
+      </div>
+    </a>
+  </div>
+  @endif
+
+  @if(!empty($tagihan))
+  {{-- Uang tunai milik kolektor sendiri yang belum disetor --}}
+  <div class="col-12 {{ $kolomOps }}">
+    <a href="{{ route('tagihan.rekap-kolektor') }}" class="card text-decoration-none h-100 metric-card p-2 p-sm-3 border">
+      <div class="d-flex align-items-center gap-2 gap-sm-3">
+        <div class="rounded-3 p-2 p-sm-3 {{ $tagihan['belum_setor'] > 0 ? 'bg-warning-subtle text-warning' : 'bg-success-subtle text-success' }}">
+          <i class="mdi mdi-cash fs-4"></i>
+        </div>
+        <div class="overflow-hidden">
+          <h6 class="fw-bold mb-0 text-truncate {{ $tagihan['belum_setor'] > 0 ? 'text-warning' : 'text-success' }}" style="font-size: 0.875rem;">Rp {{ number_format((float) $tagihan['belum_setor'], 0, ',', '.') }}</h6>
+          <small class="text-muted text-truncate d-block">Tunai belum disetor</small>
         </div>
       </div>
     </a>

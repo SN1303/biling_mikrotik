@@ -211,6 +211,12 @@
               <div>Tagihan Lunas</div>
             </a>
           </li>
+          <li class="menu-item">
+            <a href="{{ route('tagihan.rekap-kolektor') }}" class="menu-link">
+              <i class="menu-icon tf-icons mdi mdi-account-cash-outline mdi-20px"></i>
+              <div>Rekap Kolektor</div>
+            </a>
+          </li>
           @if(auth()->user()->hasRole(1,2,3))
           <li class="menu-item">
             <a href="{{ route('tagihan.rekap') }}" class="menu-link">
