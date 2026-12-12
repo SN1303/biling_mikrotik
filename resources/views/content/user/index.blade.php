@@ -78,7 +78,7 @@
           { 
             data: 'wa',
             render: function(data, type, row) {
-              return data || '<span class="text-muted">-</span>';
+              return type === 'display' ? waLink(data) : (data || '');
             }
           },
           { 

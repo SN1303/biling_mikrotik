@@ -4,313 +4,106 @@
 
 @section("vendor-style")
 <style>
-  /* Modern Card Styling */
-  .isolir-stats-card {
-    border: none;
-    border-radius: 16px;
-    overflow: hidden;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  }
-  .isolir-stats-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
-  }
-  .stats-icon {
-    width: 56px;
-    height: 56px;
-    border-radius: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-  }
-  .stats-icon.total { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
-  .stats-icon.aktif { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
-  .stats-icon.isolir { background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%); }
+  /* Bukan .search-input: nama itu memicu pencarian navbar template (main.js) */
+  .isolir-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; }
+  .isolir-head h4 { margin: 0; }
 
-  .stats-value {
-    font-size: 32px;
-    font-weight: 700;
-    line-height: 1.2;
+  /* Ringkasan = filter status */
+  .isolir-tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--bs-border-color, #dee2e6); padding: 0 .75rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .isolir-tab {
+    display: inline-flex; align-items: baseline; gap: .4rem; min-height: 44px; padding: .6rem .75rem;
+    background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    color: var(--bs-secondary-color, #6c757d); font-size: .9375rem; white-space: nowrap; cursor: pointer;
   }
-  .stats-label {
-    font-size: 13px;
-    color: #6c757d;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
+  .isolir-tab b { font-size: 1.0625rem; font-weight: 600; color: var(--bs-body-color, #433c50); font-variant-numeric: tabular-nums; }
+  .isolir-tab[data-filter="isolir"] b { color: var(--bs-danger, #ff4c51); }
+  .isolir-tab[data-filter="aktif"] b { color: var(--bs-success, #72e128); }
+  .isolir-tab:hover { color: var(--bs-body-color, #433c50); }
+  .isolir-tab.active { color: var(--bs-body-color, #433c50); border-bottom-color: var(--bs-primary, #666cff); font-weight: 500; }
+  .isolir-tab:focus-visible, .pagination-btn:focus-visible, .isolir-tbl .user-checkbox:focus-visible { outline: 2px solid var(--bs-primary, #666cff); outline-offset: -2px; }
 
-  /* Filter Card */
-  .filter-card {
-    border: none;
-    border-radius: 16px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  }
+  .isolir-tools { display: flex; flex-wrap: wrap; gap: .75rem; padding: .75rem; }
+  .isolir-tools .tool-server { flex: 0 1 260px; min-width: 200px; }
+  .isolir-tools .tool-cari { flex: 1 1 220px; }
+  @media (max-width: 575.98px) { .isolir-tools .tool-server { flex-basis: 100%; } }
+  .isolir-tools .form-select, .isolir-tools .form-control { min-height: 42px; }
 
-  /* User Card Styling */
-  .user-card {
-    border: none;
-    border-radius: 14px;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
-    overflow: hidden;
-  }
-  .user-card:hover {
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.1);
-    transform: translateY(-2px);
-  }
-  .user-card.selected {
-    border: 2px solid #696cff;
-    box-shadow: 0 6px 24px rgba(105, 108, 255, 0.2);
-  }
-  .user-card.isolir-status {
-    border-left: 4px solid #ff3e1d;
-  }
-  .user-card.aktif-status {
-    border-left: 4px solid #71dd37;
-  }
+  /* Tabel */
+  .isolir-tbl { width: 100%; margin: 0; border-collapse: collapse; }
+  .isolir-tbl th { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--bs-secondary-color, #6c757d); padding: .55rem .75rem; background: var(--bs-gray-50, rgba(67, 89, 113, .04)); border-block: 1px solid var(--bs-border-color, #dee2e6); text-align: left; }
+  .isolir-tbl td { padding: .55rem .75rem; vertical-align: middle; border-bottom: 1px solid var(--bs-border-color, #dee2e6); font-size: .875rem; }
+  .isolir-tbl .c-chk { width: 44px; }
+  .isolir-tbl .c-act { width: 1%; white-space: nowrap; text-align: right; }
+  .isolir-tbl .user-checkbox, .isolir-tbl #selectAll { width: 20px; height: 20px; cursor: pointer; margin: 0; }
+  .isolir-tbl .row-name { font-weight: 600; overflow-wrap: anywhere; }
+  .isolir-tbl .row-wa, .isolir-tbl .row-sub { font-size: .75rem; color: var(--bs-secondary-color, #6c757d); }
+  .isolir-tbl .row-pppoe { font-family: var(--bs-font-monospace, monospace); font-size: .8125rem; overflow-wrap: anywhere; }
+  .isolir-tbl tr.is-isolir td { background: rgba(255, 76, 81, .06); }
+  .isolir-tbl tr.is-isolir td:first-child { box-shadow: inset 3px 0 0 var(--bs-danger, #ff4c51); }
+  .isolir-tbl tr.selected td { background: rgba(102, 108, 255, .1); }
+  .isolir-tbl .btn-row { min-width: 92px; }
+  .isolir-tbl .sel-label { font-size: .8125rem; text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: .5rem; }
+  .isolir-tbl thead .c-chk { display: table-cell; }
 
-  .user-avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 20px;
-    font-weight: 600;
-    color: #fff;
-  }
-  .user-avatar.isolir { background: linear-gradient(135deg, #ff6b6b, #ee5a52); }
-  .user-avatar.aktif { background: linear-gradient(135deg, #51cf66, #40c057); }
-
-  .user-name {
-    font-size: 15px;
-    font-weight: 600;
-    color: #333;
-    margin-bottom: 2px;
-  }
-  .user-meta {
-    font-size: 12px;
-    color: #888;
+  @media (max-width: 767.98px) {
+    .isolir-tbl, .isolir-tbl tbody { display: block; }
+    .isolir-tbl thead { display: block; }
+    .isolir-tbl thead tr { display: flex; align-items: center; }
+    .isolir-tbl thead th { display: none; border: 0; }
+    .isolir-tbl thead th.c-chk { display: flex; align-items: center; width: auto; padding: .6rem .75rem; }
+    .isolir-tbl thead { background: var(--bs-gray-50, rgba(67, 89, 113, .04)); border-block: 1px solid var(--bs-border-color, #dee2e6); }
+    .isolir-tbl tbody tr {
+      display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: .25rem; align-items: center;
+      grid-template-areas: "chk name status" "chk pppoe act" "chk paket act";
+      padding: .65rem .75rem; border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+    }
+    .isolir-tbl td { display: block; padding: 0; border: 0; background: transparent !important; box-shadow: none !important; }
+    .isolir-tbl tr.is-isolir { box-shadow: inset 3px 0 0 var(--bs-danger, #ff4c51); background: rgba(255, 76, 81, .06); }
+    .isolir-tbl tr.selected { background: rgba(102, 108, 255, .1); }
+    .isolir-tbl .c-chk { grid-area: chk; width: auto; }
+    .isolir-tbl .c-name { grid-area: name; }
+    .isolir-tbl .c-status { grid-area: status; justify-self: end; }
+    .isolir-tbl .c-pppoe { grid-area: pppoe; margin-top: .15rem; }
+    .isolir-tbl .c-paket { grid-area: paket; }
+    .isolir-tbl .c-act { grid-area: act; width: auto; align-self: end; }
+    .isolir-tbl .btn-row { min-height: 40px; min-width: 96px; }
+    .isolir-tbl .user-checkbox { width: 24px; height: 24px; }
   }
 
-  .status-badge {
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-  .status-badge.isolir {
-    background: rgba(255, 171, 0, 0.16);
-    color: #ffab00;
-  }
-  .status-badge.aktif {
-    background: rgba(113, 221, 55, 0.12);
-    color: #71dd37;
-  }
-
-  /* Action Buttons */
-  .btn-action {
-    border-radius: 10px;
-    padding: 8px 16px;
-    font-size: 12px;
-    font-weight: 500;
-    transition: all 0.2s ease;
-  }
-  .btn-isolir {
-    background: linear-gradient(135deg, #ff6b6b, #ee5a52);
-    border: none;
-    color: #fff;
-  }
-  .btn-isolir:hover {
-    background: linear-gradient(135deg, #ff5252, #e53935);
-    color: #fff;
-    transform: scale(1.02);
-  }
-  .btn-aktifkan {
-    background: linear-gradient(135deg, #51cf66, #40c057);
-    border: none;
-    color: #fff;
-  }
-  .btn-aktifkan:hover {
-    background: linear-gradient(135deg, #40c057, #37b24d);
-    color: #fff;
-    transform: scale(1.02);
-  }
-
-  /* Checkbox styling */
-  .user-checkbox {
-    width: 20px;
-    height: 20px;
-    border-radius: 6px;
-    cursor: pointer;
-  }
-
-  /* Bulk Action Bar */
+  /* Bar aksi massal */
   .bulk-action-bar {
-    position: fixed;
-    bottom: 30px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #fff;
-    border-radius: 16px;
-    padding: 16px 24px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
-    display: none;
-    z-index: 1000;
-    min-width: 400px;
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    width: min(560px, calc(100% - 24px));
+    background: var(--bs-card-bg, #fff); border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
+    display: none; z-index: 1040;
   }
-  .bulk-action-bar.show {
-    display: flex;
-    animation: slideUp 0.3s ease;
-  }
-  @keyframes slideUp {
-    from { transform: translateX(-50%) translateY(100px); opacity: 0; }
-    to { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .bulk-action-bar.show { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .bulk-action-bar .bulk-count { flex: 1 1 100%; font-weight: 600; font-size: .9375rem; }
+  .bulk-action-bar .btn { min-height: 42px; }
+  .bulk-action-bar .btn-link { min-height: 0; text-transform: none; box-shadow: none; }
+  .bulk-action-bar .bulk-btns { display: flex; gap: .5rem; flex: 1 1 100%; }
+  .bulk-action-bar .bulk-btns .btn { flex: 1 1 0; }
+  body.bulk-open .container-p-y { padding-bottom: 9rem !important; }
+  @media (min-width: 576px) {
+    .bulk-action-bar .bulk-count { flex: 1 1 auto; }
+    .bulk-action-bar .bulk-btns { flex: 0 0 auto; }
   }
 
-  /* Loading State */
-  .loading-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(255, 255, 255, 0.9);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10;
-    border-radius: 16px;
-  }
+  .empty-state { text-align: center; padding: 40px 16px; color: var(--bs-secondary-color, #6c757d); }
+  .empty-state i { font-size: 28px; }
+  .empty-state .t { color: var(--bs-body-color, #433c50); font-weight: 600; margin: .25rem 0; }
 
-  /* Empty State */
-  .empty-state {
-    text-align: center;
-    padding: 60px 20px;
-  }
-  .empty-state-icon {
-    width: 100px;
-    height: 100px;
-    border-radius: 50%;
-    background: #f5f5f9;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 20px;
-  }
-  .empty-state-icon i {
-    font-size: 48px;
-    color: #a5a3ae;
-  }
-  html.dark-style .empty-state-icon {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  /* Search Input */
-  /* Bukan .search-input: nama itu memicu pencarian navbar template (main.js) yang memuat search-vertical.json */
-  .isolir-cari {
-    border-radius: 12px;
-    border: 2px solid #e9ecef;
-    padding: 12px 16px;
-    font-size: 14px;
-    transition: all 0.2s;
-  }
-  .isolir-cari:focus {
-    border-color: #696cff;
-    box-shadow: 0 0 0 3px rgba(105, 108, 255, 0.1);
-  }
-
-  /* Filter Buttons */
-  .filter-btn {
-    border-radius: 10px;
-    padding: 10px 20px;
-    font-weight: 500;
-    transition: all 0.2s;
-  }
-  .filter-btn.active {
-    background: #696cff;
-    color: #fff;
-  }
-
-  /* Grid Layout */
-  .users-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-    gap: 16px;
-  }
-
-  /* Pagination */
-  .pagination-container {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 20px;
-    background: #fff;
-    border-radius: 16px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-    margin-top: 20px;
-    flex-wrap: wrap;
-    gap: 16px;
-  }
-  .pagination-info {
-    color: #6c757d;
-    font-size: 14px;
-  }
-  .pagination-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+  /* Paginasi */
+  #paginationContainer { border-top: 1px solid var(--bs-border-color, #dee2e6); padding: .75rem; }
   .pagination-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    border: 2px solid #e9ecef;
-    background: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.2s;
+    min-width: 40px; height: 40px; padding: 0 8px; border-radius: 8px;
+    border: 1px solid var(--bs-border-color, #dee2e6); background: transparent; color: inherit;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
   }
-  .pagination-btn:hover:not(:disabled) {
-    border-color: #696cff;
-    color: #696cff;
-  }
-  .pagination-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-  .pagination-btn.active {
-    background: #696cff;
-    border-color: #696cff;
-    color: #fff;
-  }
-  .page-size-select {
-    border-radius: 10px;
-    border: 2px solid #e9ecef;
-    padding: 8px 12px;
-    font-size: 14px;
-  }
-
-  @media (max-width: 576px) {
-    .users-grid {
-      grid-template-columns: 1fr;
-    }
-    .bulk-action-bar {
-      min-width: calc(100% - 40px);
-      bottom: 20px;
-    }
-    .pagination-container {
-      flex-direction: column;
-      text-align: center;
-    }
-  }
+  .pagination-btn:hover:not(:disabled) { border-color: var(--bs-primary, #666cff); color: var(--bs-primary, #666cff); }
+  .pagination-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .pagination-btn.active { background: var(--bs-primary, #666cff); border-color: var(--bs-primary, #666cff); color: #fff; }
 </style>
 @endsection
 
@@ -334,10 +127,11 @@ $(document).ready(function() {
 
   // Filter buttons
   $('.filter-btn').on('click', function() {
-    $('.filter-btn').removeClass('active');
-    $(this).addClass('active');
+    $('.filter-btn').removeClass('active').attr('aria-pressed', 'false');
+    $(this).addClass('active').attr('aria-pressed', 'true');
     currentFilter = $(this).data('filter');
     currentPage = 1;
+    resetPilihan();
     if (currentMikrotik) {
       loadData();
     }
@@ -347,6 +141,7 @@ $(document).ready(function() {
   $('#filterMikrotik').on('change', function() {
     currentMikrotik = $(this).val();
     currentPage = 1;
+    resetPilihan();
     if (currentMikrotik) {
       loadData();
     } else {
@@ -361,6 +156,7 @@ $(document).ready(function() {
     currentSearch = $(this).val();
     searchTimeout = setTimeout(() => {
       currentPage = 1;
+      resetPilihan();
       if (currentMikrotik) {
         loadData();
       }
@@ -375,7 +171,7 @@ $(document).ready(function() {
   });
 
   // Select all
-  $('#selectAll').on('change', function() {
+  $(document).on('change', '#selectAll', function() {
     const isChecked = $(this).is(':checked');
 
     if (isChecked) {
@@ -392,8 +188,8 @@ $(document).ready(function() {
     if (selectedUsers.length === 0) return;
 
     Swal.fire({
-      title: `Isolir ${selectedUsers.length} User?`,
-      text: "User akan di-disconnect dan tidak bisa akses internet.",
+      title: `Isolir ${selectedUsers.length} pelanggan?`,
+      text: "Internet pelanggan terpilih akan diputus sampai diaktifkan lagi.",
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Ya, isolir",
@@ -412,8 +208,8 @@ $(document).ready(function() {
     if (selectedUsers.length === 0) return;
 
     Swal.fire({
-      title: `Aktifkan ${selectedUsers.length} User?`,
-      text: "User akan bisa mengakses internet kembali.",
+      title: `Aktifkan ${selectedUsers.length} pelanggan?`,
+      text: "Pelanggan terpilih akan bisa memakai internet lagi.",
       icon: "question",
       showCancelButton: true,
       confirmButtonText: "Ya, aktifkan",
@@ -438,8 +234,8 @@ $(document).ready(function() {
 
 function loadData() {
   $('#usersContainer').html(`
-    <div class="text-center py-5">
-      <div class="spinner-border text-primary" role="status"></div>
+    <div class="text-center py-5" role="status">
+      <div class="spinner-border text-primary" aria-hidden="true"></div>
       <p class="mt-3 text-muted">Memuat data pelanggan...</p>
     </div>
   `);
@@ -484,76 +280,43 @@ function renderUsers() {
   if (users.length === 0) {
     $('#usersContainer').html(`
       <div class="empty-state">
-        <div class="empty-state-icon">
-          <i class="mdi mdi-account-search"></i>
-        </div>
-        <h5 class="text-muted">Tidak ada data</h5>
-        <p class="text-muted mb-0">Tidak ada pelanggan yang sesuai dengan filter.</p>
+        <i class="mdi mdi-account-search-outline" aria-hidden="true"></i>
+        <div class="t">Tidak ada pelanggan</div>
+        <div class="small">Tidak ada yang cocok dengan pencarian atau filter ini.</div>
       </div>
     `);
     $('#paginationContainer').hide();
     return;
   }
 
-  let html = '<div class="users-grid">';
+  const allSelected = users.length > 0 && users.every(u => selectedUsers.includes(u.id));
+  let html = `<table class="isolir-tbl">
+    <thead><tr>
+      <th class="c-chk"><div class="d-flex align-items-center"><input type="checkbox" class="form-check-input" id="selectAll" aria-label="Pilih semua pelanggan di halaman ini" ${allSelected ? 'checked' : ''}><label for="selectAll" class="sel-label d-md-none mb-0">Pilih semua di halaman ini</label></div></th>
+      <th>Pelanggan</th><th>PPPoE</th><th>Paket</th><th>Status</th><th></th>
+    </tr></thead><tbody>`;
   users.forEach(user => {
     const isIsolir = user.status_isolir == 1;
     const isSelected = selectedUsers.includes(user.id);
-    const initial = escHtml(String(user.name || "").charAt(0).toUpperCase());
 
     html += `
-      <div class="user-card card ${isIsolir ? 'isolir-status' : 'aktif-status'} ${isSelected ? 'selected' : ''}" data-id="${user.id}">
-        <div class="card-body p-3">
-          <div class="d-flex align-items-start gap-3">
-            <input type="checkbox" class="user-checkbox" data-id="${user.id}" ${isSelected ? 'checked' : ''}>
-            <div class="user-avatar ${isIsolir ? 'isolir' : 'aktif'}">${initial}</div>
-            <div class="flex-grow-1 min-width-0">
-              <div class="d-flex justify-content-between align-items-start mb-2">
-                <div>
-                  <div class="user-name">${escHtml(user.name)}</div>
-                  <div class="user-meta">
-                    <i class="mdi mdi-phone me-1"></i>${escHtml(user.wa || "-")}
-                  </div>
-                </div>
-                <span class="status-badge ${isIsolir ? 'isolir' : 'aktif'}">
-                  ${isIsolir ? '<i class="mdi mdi-lock-outline me-1"></i>Isolir' : 'Aktif'}
-                </span>
-              </div>
-              <div class="row g-2 mb-3">
-                <div class="col-6">
-                  <small class="text-muted d-block">PPPoE</small>
-                  <strong class="text-dark" style="font-size: 12px;">${escHtml(user.pppoe_username)}</strong>
-                </div>
-                <div class="col-6">
-                  <small class="text-muted d-block">Mikrotik</small>
-                  <strong class="text-dark" style="font-size: 12px;">${escHtml(user.mikrotik_nama)}</strong>
-                </div>
-                <div class="col-6">
-                  <small class="text-muted d-block">Paket</small>
-                  <strong class="text-dark" style="font-size: 12px;">${escHtml(user.paket)}</strong>
-                </div>
-                <div class="col-6">
-                  <small class="text-muted d-block">Kategori</small>
-                  <strong class="text-dark" style="font-size: 12px;">${escHtml(user.kategori)}</strong>
-                </div>
-              </div>
-              <div class="d-flex gap-2">
-                ${isIsolir ?
-                  `<button class="btn btn-aktifkan btn-action flex-grow-1" data-action="aktifkan" data-id="${escHtml(user.id)}" data-name="${escHtml(user.name)}">
-                    <i class="mdi mdi-check-circle me-1"></i>Aktifkan
-                  </button>` :
-                  `<button class="btn btn-isolir btn-action flex-grow-1" data-action="isolir" data-id="${escHtml(user.id)}" data-name="${escHtml(user.name)}">
-                    <i class="mdi mdi-close-circle me-1"></i>Isolir
-                  </button>`
-                }
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
+      <tr class="isolir-row ${isIsolir ? 'is-isolir' : 'is-normal'} ${isSelected ? 'selected' : ''}" data-id="${escHtml(user.id)}">
+        <td class="c-chk"><input type="checkbox" class="form-check-input user-checkbox" data-id="${escHtml(user.id)}" aria-label="Pilih ${escHtml(user.name)}" ${isSelected ? 'checked' : ''}></td>
+        <td class="c-name">
+          <div class="row-name">${escHtml(user.name)}</div>
+          <div class="row-wa">${waLink(user.wa)}</div>
+        </td>
+        <td class="c-pppoe"><span class="row-pppoe">${escHtml(user.pppoe_username)}</span></td>
+        <td class="c-paket">${escHtml(user.paket)}</td>
+        <td class="c-status">${isIsolir
+          ? '<span class="badge bg-label-danger">Terisolir</span>'
+          : '<span class="badge bg-label-success">Normal</span>'}</td>
+        <td class="c-act">${isIsolir
+          ? `<button type="button" class="btn btn-sm btn-outline-success btn-row" data-action="aktifkan" data-id="${escHtml(user.id)}" data-name="${escHtml(user.name)}"><i class="mdi mdi-lock-open-outline me-1" aria-hidden="true"></i>Aktifkan</button>`
+          : `<button type="button" class="btn btn-sm btn-outline-danger btn-row" data-action="isolir" data-id="${escHtml(user.id)}" data-name="${escHtml(user.name)}"><i class="mdi mdi-lock-outline me-1" aria-hidden="true"></i>Isolir</button>`}</td>
+      </tr>`;
   });
-  html += '</div>';
+  html += '</tbody></table>';
 
   $('#usersContainer').html(html);
 
@@ -567,17 +330,26 @@ function renderUsers() {
     } else {
       selectedUsers = selectedUsers.filter(id => id !== userId);
     }
-    $(this).closest('.user-card').toggleClass('selected', $(this).is(':checked'));
+    $(this).closest('.isolir-row').toggleClass('selected', $(this).is(':checked'));
+    $('#selectAll').prop('checked', allUsers.length > 0 && selectedUsers.length === allUsers.length);
     updateBulkActionBar();
   });
+}
+
+// Pilihan dikosongkan saat daftar berganti, supaya aksi massal tidak memproses pelanggan yang tak terlihat
+function resetPilihan() {
+  selectedUsers = [];
+  updateBulkActionBar();
 }
 
 function updateBulkActionBar() {
   if (selectedUsers.length > 0) {
     $('#bulkActionBar').addClass('show');
     $('#selectedCount').text(selectedUsers.length);
+    $('body').addClass('bulk-open');
   } else {
     $('#bulkActionBar').removeClass('show');
+    $('body').removeClass('bulk-open');
   }
 }
 
@@ -592,7 +364,7 @@ function renderPagination() {
   let pagesHtml = '';
 
   // Previous button
-  pagesHtml += `<button aria-label="Halaman sebelumnya" class="pagination-btn" onclick="goToPage(${current_page - 1})" ${current_page === 1 ? 'disabled' : ''}>
+  pagesHtml += `<button type="button" aria-label="Halaman sebelumnya" class="pagination-btn" onclick="goToPage(${current_page - 1})" ${current_page === 1 ? 'disabled' : ''}>
     <i class="mdi mdi-chevron-left"></i>
   </button>`;
 
@@ -601,44 +373,44 @@ function renderPagination() {
   let endPage = Math.min(last_page, current_page + 2);
 
   if (startPage > 1) {
-    pagesHtml += `<button class="pagination-btn" onclick="goToPage(1)">1</button>`;
+    pagesHtml += `<button type="button" class="pagination-btn" aria-label="Halaman 1" onclick="goToPage(1)">1</button>`;
     if (startPage > 2) {
       pagesHtml += `<span class="px-2">...</span>`;
     }
   }
 
   for (let i = startPage; i <= endPage; i++) {
-    pagesHtml += `<button class="pagination-btn ${i === current_page ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+    pagesHtml += `<button type="button" class="pagination-btn ${i === current_page ? 'active' : ''}" aria-label="Halaman ${i}" ${i === current_page ? 'aria-current="page"' : ''} onclick="goToPage(${i})">${i}</button>`;
   }
 
   if (endPage < last_page) {
     if (endPage < last_page - 1) {
       pagesHtml += `<span class="px-2">...</span>`;
     }
-    pagesHtml += `<button class="pagination-btn" onclick="goToPage(${last_page})">${last_page}</button>`;
+    pagesHtml += `<button type="button" class="pagination-btn" aria-label="Halaman ${last_page}" onclick="goToPage(${last_page})">${last_page}</button>`;
   }
 
   // Next button
-  pagesHtml += `<button aria-label="Halaman berikutnya" class="pagination-btn" onclick="goToPage(${current_page + 1})" ${current_page === last_page ? 'disabled' : ''}>
+  pagesHtml += `<button type="button" aria-label="Halaman berikutnya" class="pagination-btn" onclick="goToPage(${current_page + 1})" ${current_page === last_page ? 'disabled' : ''}>
     <i class="mdi mdi-chevron-right"></i>
   </button>`;
 
   $('#paginationContainer').html(`
-    <div class="pagination-info">
-      Menampilkan ${from || 0} - ${to || 0} dari ${total} pelanggan
-    </div>
-    <div class="d-flex align-items-center gap-3">
-      <div class="d-flex align-items-center gap-2">
-        <span class="text-muted">Per halaman:</span>
-        <select class="page-size-select" id="perPageSelect">
-          <option value="10" ${per_page == 10 ? 'selected' : ''}>10</option>
-          <option value="20" ${per_page == 20 ? 'selected' : ''}>20</option>
-          <option value="50" ${per_page == 50 ? 'selected' : ''}>50</option>
-          <option value="100" ${per_page == 100 ? 'selected' : ''}>100</option>
-        </select>
-      </div>
-      <div class="pagination-controls">
-        ${pagesHtml}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div class="text-muted small">Menampilkan ${from || 0} - ${to || 0} dari ${total} pelanggan</div>
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+          <label class="text-muted small mb-0" for="perPageSelect">Per halaman</label>
+          <select class="form-select form-select-sm" id="perPageSelect" style="width: auto;">
+            <option value="10" ${per_page == 10 ? 'selected' : ''}>10</option>
+            <option value="20" ${per_page == 20 ? 'selected' : ''}>20</option>
+            <option value="50" ${per_page == 50 ? 'selected' : ''}>50</option>
+            <option value="100" ${per_page == 100 ? 'selected' : ''}>100</option>
+          </select>
+        </div>
+        <nav class="d-flex align-items-center gap-1 flex-wrap" aria-label="Halaman">
+          ${pagesHtml}
+        </nav>
       </div>
     </div>
   `).show();
@@ -661,8 +433,8 @@ $(document).on("click", "button[data-action]", function() {
 
 function isolirUser(userId, userName) {
   Swal.fire({
-    title: `Isolir ${escHtml(userName)}?`,
-    text: "User akan di-disconnect dan tidak bisa akses internet.",
+    title: `Isolir ${userName}?`,
+    text: "Internet pelanggan ini akan diputus sampai diaktifkan lagi.",
     icon: "warning",
     showCancelButton: true,
     confirmButtonText: "Ya, isolir",
@@ -678,8 +450,8 @@ function isolirUser(userId, userName) {
 
 function aktifkanUser(userId, userName) {
   Swal.fire({
-    title: `Aktifkan ${escHtml(userName)}?`,
-    text: "User akan bisa mengakses internet kembali.",
+    title: `Aktifkan ${userName}?`,
+    text: "Pelanggan ini akan bisa memakai internet lagi.",
     icon: "question",
     showCancelButton: true,
     confirmButtonText: "Ya, aktifkan",
@@ -702,15 +474,15 @@ function doIsolir(userId) {
     success: function(response) {
       hideLoading();
       if (!response.error) {
-        toastr.success(response.message);
+        tampilHasil(response.message);
         loadData();
       } else {
-        toastr.error(response.message);
+        toastr.error(escHtml(response.message));
       }
     },
     error: function(xhr) {
       hideLoading();
-      toastr.error(xhr.responseJSON?.message || 'Gagal isolir user');
+      toastr.error(escHtml(xhr.responseJSON?.message || 'Gagal isolir user. Coba lagi.'));
     }
   });
 }
@@ -724,15 +496,15 @@ function doAktifkan(userId) {
     success: function(response) {
       hideLoading();
       if (!response.error) {
-        toastr.success(response.message);
+        tampilHasil(response.message);
         loadData();
       } else {
-        toastr.error(response.message);
+        toastr.error(escHtml(response.message));
       }
     },
     error: function(xhr) {
       hideLoading();
-      toastr.error(xhr.responseJSON?.message || 'Gagal aktifkan user');
+      toastr.error(escHtml(xhr.responseJSON?.message || 'Gagal aktifkan user. Coba lagi.'));
     }
   });
 }
@@ -755,29 +527,49 @@ function bulkAction(action, userIds) {
         const gagal = Number(d.failed ?? response.failed ?? 0);
         const alasan = d.errors || response.errors || [];
         if (gagal > 0) {
-          toastr.warning(response.message + (alasan.length ? ' | ' + alasan.slice(0, 5).join(' | ') : ''));
+          const daftar = alasan.slice(0, 10).map(a => `<li>${escHtml(a)}</li>`).join('');
+          Swal.fire({
+            icon: 'warning',
+            title: 'Sebagian gagal diproses',
+            html: `<p class="mb-2">${escHtml(response.message)}</p>` +
+              (daftar ? `<p class="mb-1 fw-semibold">Yang gagal:</p><ul class="text-start small mb-0">${daftar}</ul>` +
+                (alasan.length > 10 ? `<p class="small text-muted mt-2 mb-0">dan ${alasan.length - 10} lainnya.</p>` : '') : ''),
+            confirmButtonText: 'Mengerti',
+            buttonsStyling: false,
+            customClass: { confirmButton: 'btn btn-primary' }
+          });
         } else {
-          toastr.success(response.message);
+          tampilHasil(response.message);
         }
         selectedUsers = [];
         $('#selectAll').prop('checked', false);
         updateBulkActionBar();
         loadData();
       } else {
-        toastr.error(response.message);
+        toastr.error(escHtml(response.message));
       }
     },
     error: function(xhr) {
       hideLoading();
-      toastr.error(xhr.responseJSON?.message || 'Gagal melakukan aksi');
+      toastr.error(escHtml(xhr.responseJSON?.message || 'Gagal melakukan aksi. Coba lagi.'));
     }
   });
 }
 
+// Sukses biasa = hijau; bila sesi gagal diputus (isolir/aktif tetap tersimpan) = peringatan kuning
+function tampilHasil(message) {
+  const msg = String(message || '');
+  if (/gagal diputus/i.test(msg)) {
+    toastr.warning(escHtml(msg), 'Berhasil, tapi perlu perhatian', { timeOut: 10000 });
+  } else {
+    toastr.success(escHtml(msg));
+  }
+}
+
 function showError(message) {
   $('#usersContainer').html(`
-    <div class="alert alert-danger">
-      <i class="mdi mdi-alert-circle me-2"></i>${escHtml(message)}
+    <div class="alert alert-danger" role="alert">
+      <i class="mdi mdi-alert-circle me-2" aria-hidden="true"></i>${escHtml(message)}
     </div>
   `);
 }
@@ -788,11 +580,9 @@ function showSelectServerMessage() {
   $('#paginationContainer').hide();
   $('#usersContainer').html(`
     <div class="empty-state">
-      <div class="empty-state-icon">
-        <i class="mdi mdi-server-network"></i>
-      </div>
-      <h5 class="text-muted">Pilih Server Mikrotik</h5>
-      <p class="text-muted mb-0">Silakan pilih server Mikrotik terlebih dahulu untuk menampilkan data pelanggan.</p>
+      <i class="mdi mdi-server-network" aria-hidden="true"></i>
+      <h5 class="mt-2">Pilih server MikroTik dulu</h5>
+      <p class="text-muted mb-0">Pilih server di kolom "Server MikroTik" di atas untuk menampilkan pelanggan.</p>
     </div>
   `);
 }
@@ -812,130 +602,56 @@ function hideLoading() {
 @endsection
 
 @section('content')
-<!-- Stats Cards -->
-<div class="row g-4 mb-4">
-  <div class="col-lg-4 col-md-4 col-sm-6">
-    <div class="card isolir-stats-card h-100">
-      <div class="card-body">
-        <div class="d-flex align-items-center gap-3">
-          <div class="stats-icon total text-white">
-            <i class="mdi mdi-account-group"></i>
-          </div>
-          <div>
-            <div class="stats-value" id="statTotal">0</div>
-            <div class="stats-label">Total Pelanggan</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="col-lg-4 col-md-4 col-sm-6">
-    <div class="card isolir-stats-card h-100">
-      <div class="card-body">
-        <div class="d-flex align-items-center gap-3">
-          <div class="stats-icon aktif text-white">
-            <i class="mdi mdi-check-circle"></i>
-          </div>
-          <div>
-            <div class="stats-value text-success" id="statAktif">0</div>
-            <div class="stats-label">Aktif</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="col-lg-4 col-md-4 col-sm-6">
-    <div class="card isolir-stats-card h-100">
-      <div class="card-body">
-        <div class="d-flex align-items-center gap-3">
-          <div class="stats-icon isolir text-white">
-            <i class="mdi mdi-close-circle"></i>
-          </div>
-          <div>
-            <div class="stats-value text-danger" id="statIsolir">0</div>
-            <div class="stats-label">Terisolir</div>
-          </div>
-        </div>
-      </div>
-    </div>
+<div class="isolir-head mb-3">
+  <div>
+    <h4>Kelola Isolir</h4>
+    <div class="text-muted small">Putus atau pulihkan internet pelanggan per server MikroTik.</div>
   </div>
 </div>
 
-<!-- Filter Card -->
-<div class="card filter-card mb-4">
-  <div class="card-body">
-    <div class="row g-3 align-items-center">
-      <div class="col-lg-4 col-md-6">
-        <div class="input-group">
-          <span class="input-group-text bg-transparent border-end-0">
-            <i class="mdi mdi-magnify"></i>
-          </span>
-          <input type="text" class="form-control isolir-cari border-start-0" id="searchInput" placeholder="Cari nama, WA, atau PPPoE...">
-        </div>
-      </div>
-      <div class="col-lg-3 col-md-6">
-        <select class="form-select" id="filterMikrotik" style="border-radius: 12px; padding: 12px 16px;">
-          <option value="">Semua Mikrotik</option>
-          @foreach(\App\Helpers\Helpers::getMikrotik() as $mk)
-            <option value="{{ $mk->id }}">{{ $mk->nama }}</option>
-          @endforeach
-        </select>
-      </div>
-      <div class="col-lg-5 col-md-12">
-        <div class="d-flex gap-2 flex-wrap">
-          <button class="btn btn-outline-secondary filter-btn active" data-filter="all">
-            <i class="mdi mdi-view-grid me-1"></i>Semua
-          </button>
-          <button class="btn btn-outline-success filter-btn" data-filter="aktif">
-            <i class="mdi mdi-check-circle me-1"></i>Aktif
-          </button>
-          <button class="btn btn-outline-danger filter-btn" data-filter="isolir">
-            <i class="mdi mdi-close-circle me-1"></i>Isolir
-          </button>
-          <div class="ms-auto">
-            <input type="checkbox" class="form-check-input" id="selectAll" style="width: 20px; height: 20px;">
-            <label class="form-check-label ms-1" for="selectAll">Pilih Semua</label>
-          </div>
-        </div>
-      </div>
+<div class="card">
+  <!-- Ringkasan sekaligus filter status -->
+  <div class="isolir-tabs" role="group" aria-label="Filter status">
+    <button type="button" class="isolir-tab filter-btn active" data-filter="all" aria-pressed="true">Semua <b id="statTotal">0</b></button>
+    <button type="button" class="isolir-tab filter-btn" data-filter="aktif" aria-pressed="false">Normal <b id="statAktif">0</b></button>
+    <button type="button" class="isolir-tab filter-btn" data-filter="isolir" aria-pressed="false">Terisolir <b id="statIsolir">0</b></button>
+  </div>
+
+  <div class="isolir-tools">
+    <div class="tool-server">
+      <label class="visually-hidden" for="filterMikrotik">Server MikroTik</label>
+      <select class="form-select" id="filterMikrotik">
+        <option value="">- Pilih server MikroTik -</option>
+        @foreach(\App\Helpers\Helpers::getMikrotik() as $mk)
+          <option value="{{ $mk->id }}">{{ $mk->nama }}</option>
+        @endforeach
+      </select>
+    </div>
+    <div class="tool-cari">
+      <label class="visually-hidden" for="searchInput">Cari pelanggan</label>
+      <input type="search" class="form-control" id="searchInput" placeholder="Cari nama, WA, atau PPPoE" autocomplete="off">
     </div>
   </div>
-</div>
 
-<!-- Users Container -->
-<div id="usersContainer">
-  <div class="empty-state">
-    <div class="empty-state-icon">
-      <i class="mdi mdi-server-network"></i>
+  <div id="usersContainer" aria-live="polite">
+    <div class="empty-state">
+      <i class="mdi mdi-server-network" aria-hidden="true"></i>
+      <div class="t">Pilih server MikroTik dulu</div>
+      <div class="small">Pilih server di atas untuk menampilkan pelanggan.</div>
     </div>
-    <h5 class="text-muted">Pilih Server Mikrotik</h5>
-    <p class="text-muted mb-0">Silakan pilih server Mikrotik terlebih dahulu untuk menampilkan data pelanggan.</p>
   </div>
+
+  <div id="paginationContainer" style="display: none;"></div>
 </div>
 
-<!-- Pagination Container -->
-<div class="pagination-container" id="paginationContainer" style="display: none;">
-</div>
-
-<!-- Bulk Action Bar -->
-<div class="bulk-action-bar" id="bulkActionBar">
-  <div class="d-flex align-items-center justify-content-between w-100 gap-3">
-    <div class="d-flex align-items-center gap-2">
-      <span class="badge bg-primary rounded-pill px-3 py-2" style="font-size: 14px;">
-        <span id="selectedCount">0</span> dipilih
-      </span>
-      <button class="btn btn-sm btn-outline-secondary" id="clearSelection">
-        <i class="mdi mdi-close"></i> Batal
-      </button>
-    </div>
-    <div class="d-flex gap-2">
-      <button class="btn btn-aktifkan btn-action" id="bulkAktifkan">
-        <i class="mdi mdi-check-circle me-1"></i>Aktifkan Semua
-      </button>
-      <button class="btn btn-isolir btn-action" id="bulkIsolir">
-        <i class="mdi mdi-close-circle me-1"></i>Isolir Semua
-      </button>
-    </div>
+<!-- Aksi massal: muncul saat ada yang dipilih -->
+<div class="bulk-action-bar" id="bulkActionBar" role="region" aria-label="Aksi massal">
+  <div class="bulk-count"><span id="selectedCount">0</span> dipilih
+    <button type="button" class="btn btn-sm btn-link p-0 ms-2 align-baseline" id="clearSelection">Batal pilih</button>
+  </div>
+  <div class="bulk-btns">
+    <button type="button" class="btn btn-success" id="bulkAktifkan"><i class="mdi mdi-lock-open-outline me-1" aria-hidden="true"></i>Aktifkan</button>
+    <button type="button" class="btn btn-danger" id="bulkIsolir"><i class="mdi mdi-lock-outline me-1" aria-hidden="true"></i>Isolir</button>
   </div>
 </div>
 @endsection

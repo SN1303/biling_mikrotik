@@ -78,6 +78,15 @@ $menuCollapsed = ($configData['menuCollapsed'] === 'layout-menu-collapsed') ? js
     return window.escHtml(asli);
   };
 
+  // Helper global: nomor WA jadi link chat WhatsApp (08xxx -> 628xxx). Kosong/"-" -> teks redup.
+  window.waLink = function (wa) {
+    var angka = String(wa || '').replace(/[^0-9]/g, '');
+    if (!angka) return '<span class="text-muted">Belum ada WA</span>';
+    var intl = angka.replace(/^0/, '62');
+    return '<a href="https://wa.me/' + intl + '" target="_blank" rel="noopener" class="text-success text-decoration-none">'
+      + '<i class="mdi mdi-whatsapp me-1" aria-hidden="true"></i>' + angka + '</a>';
+  };
+
   // Helper global: konfirmasi hapus seragam (teks polos, bukan html)
   window.konfirmasiHapus = function (judul, teks, opsi) {
     return Swal.fire(Object.assign({

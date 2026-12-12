@@ -47,6 +47,30 @@ class User extends Authenticatable
     'password' => 'hashed',
   ];
 
+  /** Rapikan nomor WA ke format lokal 08xxx: buang spasi/tanda, +62/62 jadi 0. Nilai tanpa angka ("-") dibiarkan. */
+  public static function rapikanWa(?string $wa): ?string
+  {
+    if ($wa === null) {
+      return null;
+    }
+    $angka = preg_replace('/\D/', '', $wa);
+    if ($angka === '') {
+      return trim($wa);
+    }
+    if (str_starts_with($angka, '62')) {
+      return '0' . ltrim(substr($angka, 2), '0');
+    }
+    if (str_starts_with($angka, '8')) {
+      return '0' . $angka;
+    }
+    return $angka;
+  }
+
+  protected function wa(): \Illuminate\Database\Eloquent\Casts\Attribute
+  {
+    return \Illuminate\Database\Eloquent\Casts\Attribute::make(set: fn ($v) => self::rapikanWa($v));
+  }
+
   // ===== Role Helpers =====
   public function isSuperAdmin() { return (int) $this->idRole === 1; }
   public function isAdmin()      { return (int) $this->idRole === 2; }
