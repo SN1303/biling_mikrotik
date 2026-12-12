@@ -3,224 +3,58 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Sync\TarikSyncRequest;
+use App\Http\Requests\Sync\TerapkanSyncRequest;
 use App\Models\Lamtim_kategori;
-use App\Models\Lamtim_paket;
 use App\Models\Lamtim_mikrotik;
-use App\Services\MikrotikMulti;
-use App\Services\MikrotikService;
-use Illuminate\Http\Request;
+use App\Services\SinkronMikrotikService;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class SyncController extends Controller
 {
-    /**
-     * Uji login ke MikroTik dulu agar error asli (password salah, router mati, dll)
-     * bisa ditampilkan ke user, bukan sekadar "gagal" / "berhasil 0 data".
-     * Return null jika sukses, atau pesan error jika gagal.
-     */
-    private function cekKoneksiMikrotik($idMikrotik): ?string
+    public function __construct(private SinkronMikrotikService $sinkron)
     {
-        $mikrotik = Lamtim_mikrotik::find($idMikrotik);
-        if (!$mikrotik) {
-            return 'Server MikroTik tidak ditemukan.';
-        }
-
-        try {
-            MikrotikMulti::connectionMikrotik($idMikrotik);
-            return null;
-        } catch (\Throwable $e) {
-            $pesan = $e->getMessage();
-            Log::error("Sync: gagal login/konek MikroTik ID {$idMikrotik}: " . $pesan);
-            if (stripos($pesan, 'user name or password') !== false) {
-                return "Login ke MikroTik \"{$mikrotik->nama}\" ({$mikrotik->ip}) ditolak: username/password salah. " .
-                    'Perbarui di menu Jaringan → MikroTik → Server MikroTik.';
-            }
-            return "Tidak bisa terhubung ke MikroTik \"{$mikrotik->nama}\" ({$mikrotik->ip}:{$mikrotik->port}). Periksa IP, port, dan jaringan (detail di log server).";
-        }
     }
 
     public function index()
     {
-        $mikrotiks = Lamtim_mikrotik::where('isActive', 1)->get();
-        $kategoris = Lamtim_kategori::where('isActive', 1)->get();
+        $mikrotiks = Lamtim_mikrotik::where('isActive', 1)->get(['id', 'nama', 'ip']);
+        $kategoris = Lamtim_kategori::where('isActive', 1)->get(['id', 'nama']);
         return view('content.settings.sync', compact('mikrotiks', 'kategoris'));
     }
 
-    public function syncKategori(Request $request)
+    /** Baca router + bandingkan dengan DB. Tidak menulis DB. */
+    public function tarik(TarikSyncRequest $request)
     {
-        $request->validate(['id_mikrotik' => 'required|integer']);
-        
-        try {
-            // Pastikan minimal ada satu kategori jika kosong
-            $exists = Lamtim_kategori::count();
-            if ($exists === 0) {
-                Lamtim_kategori::create([
-                    'nama' => 'UMUM',
-                    'description' => 'Kategori default sistem',
-                    'isActive' => 1
-                ]);
-            }
+        // Router dengan ribuan akun bisa melewati batas default 30 detik
+        set_time_limit(600);
 
-            $kategoris = Lamtim_kategori::where('isActive', 1)->get();
-
-            return response()->json([
-                'status' => true, 
-                'message' => "Berhasil memuat data kategori.",
-                'data' => $kategoris
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Sync gagal: ' . $e->getMessage());
-            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
-        }
+        return $this->jalankan(fn() => $this->sinkron->tarik(
+            (int) $request->user()->id,
+            Lamtim_mikrotik::findOrFail($request->validated('id_mikrotik'))
+        ));
     }
 
-    public function syncPaket(Request $request)
+    /** Terapkan pilihan admin dari snapshot hasil tarik. */
+    public function terapkan(TerapkanSyncRequest $request)
     {
-        $request->validate([
-            'id_mikrotik' => 'required|integer',
-            'id_kategori' => 'required|integer'
-        ]);
+        set_time_limit(600);
 
-        set_time_limit(300); // 5 menit
-        
-        try {
-            if ($err = $this->cekKoneksiMikrotik($request->id_mikrotik)) {
-                return response()->json(['status' => false, 'message' => $err]);
-            }
-
-            $profiles = MikrotikMulti::commandApi2($request->id_mikrotik, '/ppp/profile/print');
-
-            if ($profiles === null) {
-                return response()->json(['status' => false, 'message' => 'Gagal mengambil data PPP Profile dari MikroTik. Cek storage/logs/laravel.log.']);
-            }
-            if (count($profiles) === 0) {
-                return response()->json(['status' => false, 'message' => 'Tidak ada PPP Profile di MikroTik ini.']);
-            }
-
-            $idKategoriDefault = (int) $request->id_kategori;
-            $kategoriGratis = Lamtim_kategori::where('isActive', 1)
-                ->where('nama', 'like', '%gratis%')
-                ->first();
-
-            $baru = [];
-            $diperbarui = 0;
-
-            // Profile router dibuat dari KODE paket: cocokkan kode dulu, baru nama (huruf besar/kecil diabaikan)
-            $semuaPaket = Lamtim_paket::all();
-            $paketByKode = $semuaPaket->keyBy(fn($x) => mb_strtolower((string) $x->kode));
-            $paketByNama = $semuaPaket->keyBy(fn($x) => mb_strtolower((string) $x->nama));
-
-            foreach ($profiles as $p) {
-                $name = $p['name'] ?? null;
-                // Profile ISOLIR (termasuk berawalan ISOLIR) adalah profile pemblokiran, bukan paket yang dijual
-                if (!$name || $name == 'default' || $name == 'default-encryption' || MikrotikService::isIsolirProfile($name)) continue;
-
-                $kunci = mb_strtolower($name);
-                $paket = $paketByKode[$kunci] ?? $paketByNama[$kunci] ?? null;
-
-                if ($paket) {
-                    // Paket sudah ada: HANYA perbarui data teknis dari MikroTik.
-                    // Harga, kategori & status aktif yang diatur admin TIDAK ditimpa
-                    // (dulu harga di-reset ke 0 → tagihan pelanggan jadi Rp 0 / "gratis").
-                    // Kode = ejaan profile router: dipakai saat memasang profile, dan RouterOS peka huruf besar/kecil
-                    $paket->update([
-                        'kode' => $name,
-                        'speed_limit' => $p['rate-limit'] ?? $paket->speed_limit,
-                        'ip_pool' => $p['remote-address'] ?? $paket->ip_pool,
-                    ]);
-                    $diperbarui++;
-                    continue;
-                }
-
-                // Paket baru: profil bernama "gratis" otomatis ke kategori Gratis,
-                // selain itu ke kategori yang dipilih.
-                $idKategori = ($kategoriGratis && stripos($name, 'gratis') !== false)
-                    ? $kategoriGratis->id
-                    : $idKategoriDefault;
-
-                $paketBaru = Lamtim_paket::create([
-                    'idKategori' => $idKategori,
-                    'kode' => $name,
-                    'nama' => $name,
-                    'price' => 0,
-                    'description' => "Profil MikroTik: $name",
-                    'speed_limit' => $p['rate-limit'] ?? null,
-                    'ip_pool' => $p['remote-address'] ?? null,
-                    'isActive' => 1,
-                ]);
-                // Profile kembar (beda huruf besar/kecil) di router tidak membuat paket dobel
-                $paketByKode[mb_strtolower($paketBaru->kode)] = $paketBaru;
-                $paketByNama[$kunci] = $paketBaru;
-                $baru[] = $name;
-            }
-
-            $pesan = "Sinkron selesai: " . count($baru) . " paket baru, {$diperbarui} paket lama diperbarui (harga & kategori tidak diubah).";
-            if (count($baru) > 0) {
-                $pesan .= " PERHATIAN: paket baru (" . implode(', ', $baru) . ") masih Rp 0 — atur harganya di menu Paket Internet sebelum generate tagihan.";
-            }
-
-            return response()->json(['status' => true, 'message' => $pesan]);
-        } catch (\Exception $e) {
-            Log::error('Sync gagal: ' . $e->getMessage());
-            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
-        }
+        return $this->jalankan(fn() => $this->sinkron->terapkan((int) $request->user()->id, $request->validated()));
     }
 
-    /**
-     * Sync Jaringan (IP Pool & Address List)
-     */
-    public function syncJaringan(Request $request)
+    /** Kesalahan yang diharapkan (410/409/422) jadi {message}; sisanya dicatat, pesan awam ke user. */
+    private function jalankan(\Closure $aksi)
     {
-        $request->validate(['id_mikrotik' => 'required|integer']);
-        
         try {
-            $idMikrotik = $request->id_mikrotik;
-            $countPool = 0;
-            $countAddr = 0;
-
-            // Jangan laporkan "berhasil 0 data" kalau sebenarnya login ke router gagal
-            if ($err = $this->cekKoneksiMikrotik($idMikrotik)) {
-                return response()->json(['status' => false, 'message' => $err]);
-            }
-
-            // 1. Sync IP Pool
-            $pools = MikrotikMulti::commandApi2($idMikrotik, '/ip/pool/print');
-            if (is_array($pools)) {
-                foreach ($pools as $p) {
-                    $name = $p['name'] ?? null;
-                    if (!$name) continue;
-
-                    \App\Models\Lamtim_ip_pool::updateOrCreate(
-                        ['name' => $name],
-                        [
-                            'ranges' => $p['ranges'] ?? '',
-                            'next_pool' => $p['next-pool'] ?? null
-                        ]
-                    );
-                    $countPool++;
-                }
-            }
-
-            // 2. Sync Address List (Get unique list names)
-            $addressLists = MikrotikMulti::commandApi2($idMikrotik, '/ip/firewall/address-list/print');
-            if (is_array($addressLists)) {
-                $uniqueLists = collect($addressLists)->pluck('list')->unique()->filter();
-                foreach ($uniqueLists as $listName) {
-                    \App\Models\Lamtim_address_list::updateOrCreate(
-                        ['name' => $listName],
-                        ['description' => "Sinkronisasi dari MikroTik ID: $idMikrotik"]
-                    );
-                    $countAddr++;
-                }
-            }
-
-            return response()->json([
-                'status' => true, 
-                'message' => "Berhasil sinkronisasi $countPool IP Pool dan $countAddr Address List."
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Sync gagal: ' . $e->getMessage());
-            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
+            return response()->json($aksi());
+        } catch (HttpException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->getStatusCode());
+        } catch (\Throwable $e) {
+            // Pesan QueryException memuat SQL + binding (termasuk password PPPoE): jangan ditulis ke log
+            Log::error('Sinkron MikroTik gagal: ' . ($e instanceof \Illuminate\Database\QueryException ? 'QueryException ' . $e->getCode() : $e->getMessage()));
+            return response()->json(['message' => 'Proses sinkron gagal (detail di log server).'], 500);
         }
     }
 }

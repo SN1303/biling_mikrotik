@@ -514,108 +514,13 @@ class MikrotikService
   }
 
   /**
-   * Fetch PPPoE secrets dari Mikrotik dan bandingkan dengan database.
-   */
-  public function fetchSecretsForSync(int $idMikrotik): array
-  {
-    try {
-      $semuaSecret = MikrotikMulti::commandApi($idMikrotik, '/ppp/secret/print');
-      // Service "any" (default RouterOS) juga dipakai untuk PPPoE, jadi ikut diambil
-      $secrets = array_filter($semuaSecret, fn($s) => in_array($s['service'] ?? 'any', ['pppoe', 'any'], true));
-      $cariPaket = $this->pencariPaket();
-
-      // Ambil active sessions untuk IP dinamis (secret tanpa remote-address)
-      $activeMap = [];
-      try {
-        $actives = MikrotikMulti::commandApi($idMikrotik, '/ppp/active/print');
-        foreach ($actives as $a) {
-          $activeMap[$a['name'] ?? ''] = $a['address'] ?? '';
-        }
-      } catch (\Exception $e) {
-        Log::warning("Gagal ambil active sessions Mikrotik ID {$idMikrotik}: " . $e->getMessage());
-      }
-
-      // Ambil semua user mikrotik detail yang terhubung ke server ini (match by nama secret saja)
-      // (termasuk detail yang idMikrotik-nya masih kosong; yang sudah terikat ke router ini diutamakan)
-      $existingUsers = Lamtim_user_mikrotik_details::with('user:id,name,isActive')
-        ->where(fn($q) => $q->where('idMikrotik', $idMikrotik)->orWhereNull('idMikrotik'))
-        ->orderByRaw('idMikrotik IS NULL')
-        ->get()
-        ->unique('namaMikrotikUser')
-        ->keyBy('namaMikrotikUser');
-
-      $result = [];
-      foreach ($secrets as $secret) {
-        $name = $secret['name'] ?? '';
-        $apiId = $secret['.id'] ?? '';
-
-        // Prioritas IP: remote-address (statis) -> sesi aktif (dinamis).
-        // JANGAN pakai local-address: itu IP sisi router/gateway, bukan IP pelanggan
-        // (dulu membuat banyak pelanggan offline tercatat ber-IP sama).
-        $ip = $secret['remote-address'] ?? '';
-        if (empty($ip) && isset($activeMap[$name])) {
-          $ip = $activeMap[$name];
-        }
-
-        // Match by namaMikrotikUser saja (id API bisa tabrakan antar server)
-        $existing = $existingUsers->get($name);
-
-        // Masalah paket yang membuat pelanggan tidak/salah ditagih, untuk diperingatkan sebelum sinkron
-        $profile = $secret['profile'] ?? 'default';
-        $paket = $cariPaket($profile);
-        $masalahPaket = null;
-        if (!self::isIsolirProfile($profile)) {
-          if (!$paket) {
-            $masalahPaket = 'tanpa_paket';
-          } elseif ((float) $paket->price <= 0 && stripos((string) $paket->nama, 'gratis') === false) {
-            $masalahPaket = 'harga_0';
-          }
-        }
-
-        $result[] = [
-          'mikrotik_id'    => $apiId,
-          'name'           => $name,
-          'password'       => $secret['password'] ?? '',
-          'service'        => $secret['service'] ?? 'pppoe',
-          'profile'        => $profile,
-          'paket_nama'     => $paket->nama ?? null,
-          'masalah_paket'  => $masalahPaket,
-          'remote_address' => $ip,
-          'disabled'       => ($secret['disabled'] ?? 'false') === 'true',
-          'comment'        => $secret['comment'] ?? '',
-          'status'         => $existing ? 'existing' : 'new',
-          'db_id'          => $existing ? $existing->id : null,
-          'db_user_id'     => $existing ? $existing->idUser : null,
-          'db_user_name'   => $existing ? ($existing->user->name ?? '-') : null,
-        ];
-      }
-
-      // Pelanggan router ini yang secret-nya sudah tidak ada di router (dihapus/di-rename): tetap aktif & ditagih
-      // Router membalas daftar kosong (mis. user API tanpa hak baca): jangan anggap semua pelanggan orphan
-      $namaDiRouter = array_flip(array_column($semuaSecret, 'name'));
-      $tagihanAktif = Lamtim_user_details::where('statusTagihan', 1)->pluck('idUser')->flip();
-      $orphans = collect($semuaSecret ? $existingUsers : [])
-        ->filter(fn($d) => (int) $d->idMikrotik === $idMikrotik && !isset($namaDiRouter[$d->namaMikrotikUser])
-          && ($d->user->isActive ?? 0) && isset($tagihanAktif[$d->idUser]))
-        ->map(fn($d) => ['db_id' => $d->id, 'name' => $d->namaMikrotikUser, 'db_user_name' => $d->user->name ?? '-'])
-        ->values()
-        ->all();
-
-      return ['success' => true, 'data' => $result, 'orphans' => $orphans];
-    } catch (\Exception $e) {
-      Log::error("Gagal fetch secrets untuk sync dari Mikrotik ID {$idMikrotik}: " . $e->getMessage());
-      return ['success' => false, 'data' => [], 'message' => 'Gagal terhubung ke MikroTik (detail di log server).'];
-    }
-  }
-
-  /**
    * Pencocok profile router -> paket (semua paket dimuat sekali, menghindari N+1).
    * Profile di router dibuat dari kode paket: cocokkan kode dulu, baru nama, huruf besar/kecil diabaikan.
    * Profile isolir tidak pernah cocok ke paket.
    */
-  private function pencariPaket(): \Closure
+  public function pencariPaket(): \Closure
   {
-    $allPakets = \App\Models\Lamtim_paket::all();
+    $allPakets = \App\Models\Lamtim_paket::with('kategori')->get();
     $byKode = $allPakets->keyBy(fn($p) => mb_strtolower((string) $p->kode));
     $byNama = $allPakets->keyBy(fn($p) => mb_strtolower((string) $p->nama));
 
@@ -777,7 +682,8 @@ class MikrotikService
             $warnings[] = $isIsolirProfile
               ? "{$secret['name']}: dibuat dalam keadaan terisolir tanpa paket. Atur paketnya sebelum diaktifkan."
               : "{$secret['name']}: dibuat tanpa paket (profile \"{$profileName}\" tidak cocok kode/nama paket), tidak akan ditagih sampai paketnya diatur.";
-          } elseif ((float) $paket->price <= 0 && stripos((string) $paket->nama, 'gratis') === false) {
+          } elseif ((float) $paket->price <= 0 && stripos((string) $paket->nama, 'gratis') === false
+            && stripos((string) optional($paket->kategori)->nama, 'gratis') === false) {
             $warnings[] = "{$secret['name']}: paket \"{$paket->nama}\" masih Rp 0. Atur harganya di menu Paket Internet.";
           }
           if ($disabled) {
@@ -787,7 +693,8 @@ class MikrotikService
       } catch (\Exception $e) {
         $failed++;
         $errors[] = "{$secret['name']}: gagal diproses (lihat log server).";
-        Log::error("Sync error for secret '{$secret['name']}': " . $e->getMessage());
+        // Pesan QueryException memuat SQL + binding (termasuk password PPPoE): jangan ditulis ke log
+        Log::error("Sync error for secret '{$secret['name']}': " . ($e instanceof \Illuminate\Database\QueryException ? 'QueryException ' . $e->getCode() : $e->getMessage()));
       }
     }
 

@@ -9,6 +9,7 @@ use App\Services\PppoeService;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\RouterTiruan;
 use Tests\TestCase;
 
 /**
@@ -18,12 +19,10 @@ use Tests\TestCase;
  */
 class IsolirSyncTest extends TestCase
 {
-  use RefreshDatabase;
+  use RefreshDatabase, RouterTiruan;
 
   public static array $hasil = [];
   public static array $dipanggil = [];
-  /** Perintah yang diterima router tiruan: [endpoint, atribut] */
-  public static array $perintah = [];
   private int $mt;
   private int $mtLain;
 
@@ -182,10 +181,10 @@ class IsolirSyncTest extends TestCase
     $this->assertSame($this->mtLain, (int) $this->baris($asing)->idMikrotik);
   }
 
-  public function test_sync_endpoint_memvalidasi_field_secret(): void
+  public function test_sync_endpoint_memvalidasi_field_terapkan(): void
   {
-    $this->postJson('/mikrotik/sync-customers/execute', ['idMikrotik' => $this->mt, 'secrets' => [['name' => 'x', 'status' => 'new']]])
-      ->assertStatus(422)->assertJsonValidationErrors('secrets.0.mikrotik_id');
+    $this->postJson('/settings/sync/terapkan', ['token' => 'pendek', 'id_mikrotik' => $this->mt, 'pelanggan' => [['x']]])
+      ->assertStatus(422)->assertJsonValidationErrors(['token', 'pelanggan.0']);
   }
 
   public function test_profile_isolir_dikenali_dengan_awalan_dan_huruf_kecil(): void
@@ -254,32 +253,11 @@ class IsolirSyncTest extends TestCase
     $this->assertNotSame($p7, $p15);
   }
 
-  /** Pasang Client RouterOS tiruan untuk router $idMikrotik: jawaban per endpoint, tanpa jaringan. */
-  private function routerTiruan(int $idMikrotik, array $jawaban): void
+  public function test_tarik_ambil_service_any_dan_orphan(): void
   {
-    $client = new class($jawaban) extends \RouterOS\Client {
-      private string $endpoint = '';
-      private $socket;
-      public function __construct(private array $jawaban) { $this->socket = fopen('php://memory', 'r'); }
-      public function getSocket() { return $this->socket; }
-      public function query($endpoint, ?array $where = null, ?string $operations = null, ?string $tag = null): \RouterOS\Interfaces\ClientInterface
-      {
-        $this->endpoint = $endpoint instanceof \RouterOS\Query ? (string) $endpoint->getEndpoint() : (string) $endpoint;
-        IsolirSyncTest::$perintah[] = [$this->endpoint, $endpoint instanceof \RouterOS\Query ? $endpoint->getAttributes() : []];
-        return $this;
-      }
-      public function read(bool $parse = true, array $options = []) { return $this->jawaban[$this->endpoint] ?? []; }
-    };
-    $prop = new \ReflectionProperty(\App\Services\MikrotikMulti::class, 'clients');
-    $prop->setValue(null, [$idMikrotik => $client]);
-  }
-
-  public function test_fetch_ambil_service_any_tandai_masalah_paket_dan_orphan(): void
-  {
-    $kat = DB::table('lamtim_kategoris')->insertGetId(['nama' => 'Rumahan', 'description' => '-']);
+    $kat = DB::table('lamtim_kategoris')->insertGetId(['nama' => 'Rumahan', 'description' => '-', 'isActive' => 1]);
     DB::table('lamtim_pakets')->insert([
       ['idKategori' => $kat, 'kode' => 'P20', 'nama' => '20 Mbps', 'price' => '150000'],
-      ['idKategori' => $kat, 'kode' => 'P0', 'nama' => 'Baru', 'price' => '0'],
     ]);
     $hilang = PppEventTest::buatPelanggan('Hilang', 'hilang@x', $this->mt);
     $berhenti = PppEventTest::buatPelanggan('Berhenti', 'berhenti@x', $this->mt);
@@ -288,33 +266,41 @@ class IsolirSyncTest extends TestCase
       ['idUser' => $this->idUser($hilang), 'statusTagihan' => 1],
       ['idUser' => $this->idUser($berhenti), 'statusTagihan' => 0],
     ]);
-    $this->routerTiruan($this->mt, ['/ppp/secret/print' => [
-      ['.id' => '*1', 'name' => 'a@x', 'service' => 'any', 'profile' => 'p20'],
-      ['.id' => '*2', 'name' => 'b@x', 'service' => 'pppoe', 'profile' => 'P0'],
-      ['.id' => '*3', 'name' => 'c@x', 'service' => 'pppoe', 'profile' => 'ENTAH'],
-      ['.id' => '*4', 'name' => 'd@x', 'service' => 'pppoe', 'profile' => 'ISOLIR'],
-      ['.id' => '*5', 'name' => 'vpn', 'service' => 'ovpn', 'profile' => 'default'],
-    ]]);
+    $this->routerTiruan($this->mt, [
+      '/ppp/profile/print' => [['name' => 'p20']],
+      '/ppp/secret/print' => [
+        ['.id' => '*1', 'name' => 'a@x', 'service' => 'any', 'profile' => 'p20'],
+        ['.id' => '*3', 'name' => 'c@x', 'service' => 'pppoe', 'profile' => 'ENTAH'],
+        ['.id' => '*4', 'name' => 'd@x', 'service' => 'pppoe', 'profile' => 'ISOLIR'],
+        ['.id' => '*5', 'name' => 'vpn', 'service' => 'ovpn', 'profile' => 'default'],
+      ],
+    ]);
 
-    $hasil = app(MikrotikService::class)->fetchSecretsForSync($this->mt);
+    $res = $this->postJson('/settings/sync/tarik', ['id_mikrotik' => $this->mt])->assertOk();
 
-    $this->assertTrue($hasil['success']);
-    $masalah = array_column($hasil['data'], 'masalah_paket', 'name');
-    $this->assertSame(['a@x' => null, 'b@x' => 'harga_0', 'c@x' => 'tanpa_paket', 'd@x' => null], $masalah);
-    $this->assertSame(['hilang@x'], array_column($hasil['orphans'], 'name'), 'Pelanggan router lain / tagihan nonaktif bukan orphan');
+    $this->assertSame(['a@x', 'c@x', 'd@x'], array_column($res->json('pelanggan.items'), 'name'));
+    $this->assertSame(['hilang@x'], array_column($res->json('orphan'), 'name'), 'Pelanggan router lain / tagihan nonaktif bukan orphan');
   }
 
   public function test_sync_paket_cocokkan_kode_tanpa_dobel_dan_lewati_isolir(): void
   {
-    $kat = DB::table('lamtim_kategoris')->insertGetId(['nama' => 'Rumahan', 'description' => '-']);
+    $kat = DB::table('lamtim_kategoris')->insertGetId(['nama' => 'Rumahan', 'description' => '-', 'isActive' => 1]);
     DB::table('lamtim_pakets')->insert(['idKategori' => $kat, 'kode' => 'P20', 'nama' => '20 Mbps', 'price' => '150000']);
-    $this->routerTiruan($this->mt, ['/ppp/profile/print' => [
-      ['name' => 'p20', 'rate-limit' => '20M/20M'],
-      ['name' => 'isolir-exp'],
-      ['name' => 'Isolirasi 5M'],
-    ]]);
+    $this->routerTiruan($this->mt, [
+      '/ppp/profile/print' => [
+        ['name' => 'p20', 'rate-limit' => '20M/20M'],
+        ['name' => 'isolir-exp'],
+        ['name' => 'Isolirasi 5M'],
+      ],
+      '/ppp/secret/print' => [['.id' => '*1', 'name' => 'a@x', 'service' => 'pppoe', 'profile' => 'p20']],
+    ]);
 
-    $this->postJson('/settings/sync/paket', ['id_mikrotik' => $this->mt, 'id_kategori' => $kat])->assertOk()->assertJson(['status' => true]);
+    $tarik = $this->postJson('/settings/sync/tarik', ['id_mikrotik' => $this->mt])->assertOk();
+    $this->assertSame(['Isolirasi 5M'], array_column($tarik->json('paket.baru'), 'profile'));
+    $this->postJson('/settings/sync/terapkan', [
+      'token' => $tarik->json('token'), 'id_mikrotik' => $this->mt,
+      'paket' => [['profile' => 'Isolirasi 5M', 'harga' => 50000, 'id_kategori' => $kat]],
+    ])->assertOk();
 
     $this->assertSame(['20 Mbps', 'Isolirasi 5M'], DB::table('lamtim_pakets')->orderBy('id')->pluck('nama')->all());
     $p20 = DB::table('lamtim_pakets')->where('nama', '20 Mbps')->first();

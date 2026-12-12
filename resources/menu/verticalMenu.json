@@ -78,7 +78,7 @@
       "submenu": [
         {
           "url": "/settings/sync",
-          "name": "Sinkron",
+          "name": "Sinkron MikroTik",
           "icon": "menu-icon tf-icons mdi mdi-sync-circle",
           "slug": "settings.sync.index"
         }

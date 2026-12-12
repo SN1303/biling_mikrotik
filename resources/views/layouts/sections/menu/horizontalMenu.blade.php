@@ -52,9 +52,9 @@
                 </a>
               </li>
               <li class="menu-item">
-                <a href="{{ route('mikrotik.sync-customers') }}" class="menu-link">
+                <a href="{{ route('settings.sync.index') }}" class="menu-link">
                   <i class="menu-icon tf-icons mdi mdi-circle-medium mdi-20px"></i>
-                  <div>Sinkron Pelanggan</div>
+                  <div>Sinkron MikroTik</div>
                 </a>
               </li>
             </ul>

@@ -180,11 +180,6 @@ $isTagihanAktif  = request()->is('tagihan') || (request()->is('tagihan/*') && !r
             <div>Kelola Isolir</div>
           </a>
         </li>
-        <li class="menu-item {{ request()->routeIs('mikrotik.sync-customers') ? 'active' : '' }}">
-          <a href="{{ route('mikrotik.sync-customers') }}" class="menu-link">
-            <div>Sinkron Pelanggan</div>
-          </a>
-        </li>
       </ul>
     </li>
     @endif
@@ -278,7 +273,7 @@ $isTagihanAktif  = request()->is('tagihan') || (request()->is('tagihan/*') && !r
     <li class="menu-item {{ request()->is('settings*') ? 'active' : '' }}">
       <a href="{{ route('settings.sync.index') }}" class="menu-link">
         <i class="menu-icon tf-icons mdi mdi-cog-sync-outline"></i>
-        <div>Sinkronisasi Sistem</div>
+        <div>Sinkron MikroTik</div>
       </a>
     </li>
     @endif

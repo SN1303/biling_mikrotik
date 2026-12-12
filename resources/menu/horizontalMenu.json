@@ -47,9 +47,9 @@
           "slug": "mikrotik.pppoe-manage"
         },
         {
-          "url": "/mikrotik/sync-customers",
-          "name": "Sinkron Pelanggan",
-          "slug": "mikrotik.sync-customers"
+          "url": "/settings/sync",
+          "name": "Sinkron MikroTik",
+          "slug": "settings.sync.index"
         }
       ]
     }

@@ -128,7 +128,7 @@ $currentUser = Auth::user();
               <li>
                 <a class="dropdown-item py-2" href="{{ route('settings.sync.index') }}">
                   <i class='mdi mdi-sync-circle text-info me-2'></i>
-                  <span class="align-middle">Sinkronisasi Data</span>
+                  <span class="align-middle">Sinkron MikroTik</span>
                 </a>
               </li>
               <li>

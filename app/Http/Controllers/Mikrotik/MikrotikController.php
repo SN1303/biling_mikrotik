@@ -190,53 +190,6 @@ class MikrotikController extends Controller
     return response()->json(['error' => !$result['success'], 'message' => $result['message']], $result['success'] ? 200 : 422);
   }
 
-  // === Sinkron Pelanggan ===
-
-  public function syncCustomers()
-  {
-    return view('content.server.sync-customers');
-  }
-
-  public function fetchSecretsForSync(int $idMikrotik)
-  {
-    // Router dengan ribuan secret bisa melewati batas default 30 detik
-    set_time_limit(600);
-    $result = $this->mikrotikService->fetchSecretsForSync($idMikrotik);
-
-    if (!$result['success']) {
-      return response()->json([
-        'error'   => true,
-        'message' => 'Gagal mengambil data secrets: ' . ($result['message'] ?? ''),
-      ], 500);
-    }
-
-    return response()->json(['error' => false, 'data' => $result['data'], 'orphans' => $result['orphans']]);
-  }
-
-  public function executeSyncCustomers(Request $request)
-  {
-    $validated = $request->validate([
-      'idMikrotik' => 'required|integer|exists:lamtim_mikrotiks,id',
-      'secrets'    => 'required|array|max:500',
-      'secrets.*.mikrotik_id'  => 'required|string',
-      'secrets.*.name'         => 'required|string|max:255',
-      'secrets.*.password'     => 'nullable|string|max:255',
-      'secrets.*.service'      => 'nullable|string|max:50',
-      'secrets.*.profile'      => 'nullable|string|max:255',
-      'secrets.*.remote_address' => 'nullable|string|max:50',
-      'secrets.*.status'       => 'required|in:new,existing',
-      'secrets.*.db_id'        => 'nullable|integer',
-      'secrets.*.disabled'     => 'nullable', // JSON boolean atau "true"/"false" dari form; diparse di service
-    ]);
-
-    $result = $this->mikrotikService->executeSyncCustomers(
-      $validated['idMikrotik'],
-      $validated['secrets']
-    );
-
-    return response()->json($result);
-  }
-
   // === Kelola Isolir ===
 
   public function kelolaIsolir()
