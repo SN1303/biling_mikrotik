@@ -114,7 +114,6 @@ class UserController extends Controller
       'wa'              => ['required', 'string', 'max:100'],
       'password'        => ['nullable', 'string', 'min:6'],
       'area'            => ['required', 'string'],
-      'status_isolir'   => ['required', 'in:0,1'],
       'tgl_daftar'      => ['required', 'date'],
       'jatuh_tempo'     => ['required', 'date'],
       'mulai_tagih'     => ['nullable', 'date_format:Y-m'],
@@ -240,7 +239,7 @@ class UserController extends Controller
         'password'            => $validated['pppoe_password'],
         'serviceMikrotikUser' => 'pppoe',
         'profileMikrotikUser' => $profileName,
-        'statusIsolir'        => $validated['status_isolir'],
+        'statusIsolir'        => 0, // pelanggan baru selalu normal; isolir lewat Kelola Isolir
         'idOlt'               => $odp->idOlt ?? null,
         'idOdc'               => $odp->idOdc ?? null,
         'idOdp'               => $validated['id_odp'],

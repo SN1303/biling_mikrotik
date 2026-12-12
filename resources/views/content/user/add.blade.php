@@ -926,15 +926,6 @@
                 </div>
               </div>
 
-              <div class="col-sm-6 col-lg-12 col-xxl-6">
-                <div class="form-floating form-floating-outline">
-                  <select name="status_isolir" id="status_isolir" class="form-select">
-                    <option value="0" selected>Normal (Aktif)</option>
-                    <option value="1">Terisolir</option>
-                  </select>
-                  <label for="status_isolir">Status Isolir</label>
-                </div>
-              </div>
             </div>
           </div>
         </div>
