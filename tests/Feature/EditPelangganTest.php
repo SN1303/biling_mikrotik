@@ -33,7 +33,7 @@ class EditPelangganTest extends TestCase
   private function isianForm(array $ubah = []): array
   {
     return $ubah + [
-      'nama' => 'Rizal', 'wa' => '0812', 'status_user' => 1, 'status_isolir' => 0,
+      'nama' => 'Rizal', 'wa' => '0812', 'status_user' => 1,
       'tgl_daftar' => '2025-04-10', 'jatuh_tempo' => '2026-02-10', 'status_ppn' => 0, 'status_tagihan' => 1,
       'jenis_bayar' => 1, 'jenis_kelamin' => 'L', 'jenis_identitas' => 'KTP',
       // Kolom opsional tetap terkirim (kosong) seperti dari form sungguhan
@@ -47,6 +47,14 @@ class EditPelangganTest extends TestCase
     $this->post('/user/' . encrypt($this->pelanggan), $this->isianForm())->assertOk();
     $this->assertDatabaseHas('lamtim_user_details', ['idUser' => $this->pelanggan, 'idArea' => null, 'noIdentitas' => null]);
     $this->assertDatabaseHas('users', ['id' => $this->pelanggan, 'wa' => '0812']);
+  }
+
+  public function test_simpan_edit_tidak_mengubah_status_isolir(): void
+  {
+    DB::table('lamtim_user_mikrotik_details')->insert(['idUser' => $this->pelanggan, 'statusIsolir' => 1]);
+    // Field lama dari form usang diabaikan: isolir hanya lewat Kelola Isolir
+    $this->post('/user/' . encrypt($this->pelanggan), $this->isianForm(['status_isolir' => 0]))->assertOk();
+    $this->assertDatabaseHas('lamtim_user_mikrotik_details', ['idUser' => $this->pelanggan, 'statusIsolir' => 1]);
   }
 
   public function test_area_yang_dipilih_tersimpan(): void

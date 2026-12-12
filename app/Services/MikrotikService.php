@@ -413,11 +413,12 @@ class MikrotikService
 
       // Jangan isolir jika sudah di profile isolir
       if (self::isIsolirProfile($originalProfile)) {
-        // Sudah isolir di router = tujuan tercapai: sukses supaya pemanggil menyamakan DB
+        // Sudah isolir di router, tapi sesi lama (mis. ganti profile via Winbox) masih jalan
+        // dengan kecepatan normal: tetap putus sesi agar isolir berlaku.
         return [
           'success' => true,
           'already' => true,
-          'session_kicked' => true,
+          'session_kicked' => $this->removeActivePppSession($client, $pppoeUsername),
           'message' => "User '{$pppoeUsername}' sudah berada di profile isolir di router (tidak ada perubahan).",
           'original_profile' => $originalProfile,
           'isolir_profile' => $originalProfile,

@@ -299,7 +299,6 @@ class UserController extends Controller
       'password' => ['nullable', 'string', 'min:8'], // kosong = password lama dipertahankan
       // Pelanggan hasil sinkron MikroTik belum punya area / nomor identitas: boleh kosong
       'area' => ['nullable', 'string'],
-      'status_isolir' => ['required', 'in:0,1'],
       'tgl_daftar' => ['required', 'date'],
       'jatuh_tempo' => ['required', 'date'],
       'mulai_tagih' => ['nullable', 'date_format:Y-m'],
@@ -349,13 +348,8 @@ class UserController extends Controller
       $arataArrayDetail['mulaiTagih'] = $validated['mulai_tagih'] . '-01';
     }
     $decryptedId = $pelanggan->id;
-    $response = $this->service->updateUserMikrotik($arataArray, $arataArrayDetail, $decryptedId);
-
-    // Update statusIsolir di tabel lamtim_user_mikrotik_details
-    \App\Models\Lamtim_user_mikrotik_details::where('idUser', $decryptedId)
-      ->update(['statusIsolir' => $validated['status_isolir']]);
-
-    return $response;
+    // statusIsolir sengaja tidak diubah di sini: isolir wajib lewat Kelola Isolir agar router ikut berubah.
+    return $this->service->updateUserMikrotik($arataArray, $arataArrayDetail, $decryptedId);
   }
 
   /**

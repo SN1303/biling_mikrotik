@@ -325,6 +325,23 @@ class IsolirSyncTest extends TestCase
     $this->assertContains('=profile=isolir', $set[1], 'Router hanya punya "isolir" huruf kecil');
   }
 
+  public function test_sudah_isolir_di_router_tetap_memutus_sesi_lama(): void
+  {
+    // Profile diganti via Winbox tapi sesi lama masih online dengan kecepatan normal
+    $this->routerTiruan($this->mt, [
+      '/ppp/secret/print' => [['.id' => '*9', 'name' => 'kosem@x', 'profile' => 'isolir']],
+      '/ppp/active/print' => [['.id' => '*A1', 'name' => 'kosem@x']],
+    ]);
+    $service = new MikrotikService(app(MikrotikRepository::class));
+
+    $hasil = $service->isolirPppoeUser($this->mt, 'kosem@x', MikrotikService::ISOLIR_PROFILE);
+
+    $this->assertTrue($hasil['already']);
+    $this->assertTrue($hasil['session_kicked']);
+    $this->assertNotNull(collect(self::$perintah)->firstWhere(0, '/ppp/active/remove'), 'Sesi lama wajib diputus');
+    $this->assertNull(collect(self::$perintah)->firstWhere(0, '/ppp/secret/set'));
+  }
+
   public function test_ganti_profile_ditolak_bila_profile_tidak_ada_di_router(): void
   {
     $this->routerTiruan($this->mt, [

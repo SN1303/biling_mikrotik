@@ -142,12 +142,11 @@
 
       <div class="col-md-6">
         <div class="form-floating form-floating-outline">
-          <select name="status_isolir" id="status_isolir" class="form-select" required>
-            <option {{ $query->user_mikrotik?->statusIsolir == 1 ? 'selected' : '' }} value="1">Ya, terisolir</option>
-            <option {{ $query->user_mikrotik?->statusIsolir == 0 ? 'selected' : '' }} value="0">Tidak (normal)</option>
-          </select>
+          <input type="text" id="status_isolir" class="form-control" readonly
+            value="{{ $query->user_mikrotik?->statusIsolir == 1 ? 'Terisolir' : 'Normal' }}">
           <label for="status_isolir">Status Isolir</label>
         </div>
+        <small class="text-muted">Ubah lewat <a href="{{ route('mikrotik.kelola-isolir') }}">Kelola Isolir</a> agar router ikut berubah.</small>
       </div>
 
       <div class="col-md-6">
