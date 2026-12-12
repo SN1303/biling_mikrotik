@@ -49,10 +49,19 @@ class MikrotikService
       return null;
     }
     $profile = $detail->profileMikrotikUser;
-    if (!empty($profile) && $profile !== self::ISOLIR_PROFILE) {
+    if (!empty($profile) && !self::isIsolirProfile($profile)) {
       return $profile;
     }
     return optional($detail->paket)->kode ?: null;
+  }
+
+  /**
+   * Profile pemblokiran: "ISOLIR" atau ISOLIR diikuti non-huruf (mis. "ISOLIR-EXP"), huruf besar/kecil diabaikan.
+   * Nama seperti "Isolirasi 5M" tetap dianggap paket biasa.
+   */
+  public static function isIsolirProfile(?string $profile): bool
+  {
+    return $profile !== null && preg_match('/^' . preg_quote(self::ISOLIR_PROFILE, '/') . '($|[^a-z])/i', trim($profile)) === 1;
   }
 
   /** Router benar-benar tidak terjangkau (koneksi/login gagal), bukan perintah yang ditolak. */
@@ -325,6 +334,20 @@ class MikrotikService
   }
 
   /**
+   * Nama profile di RouterOS peka huruf besar/kecil, sedangkan kode paket di billing bisa beda ejaan
+   * (mis. kode "PAKET-15M" vs profile "paket-15M"). Kembalikan ejaan yang benar-benar ada di router, null bila tidak ada.
+   */
+  private function ejaanProfile($client, string $profile): ?string
+  {
+    foreach ($client->query(new Query('/ppp/profile/print'))->read() as $p) {
+      if (isset($p['name']) && strcasecmp($p['name'], $profile) === 0) {
+        return $p['name'];
+      }
+    }
+    return null;
+  }
+
+  /**
    * Ganti profile PPPoE user di MikroTik.
    */
   public function setPppoeProfile(int $idMikrotik, string $pppoeUsername, string $profileName): array
@@ -343,6 +366,12 @@ class MikrotikService
 
       $secretId = $secrets[0]['.id'];
       $oldProfile = $secrets[0]['profile'] ?? 'default';
+
+      $ejaan = $this->ejaanProfile($client, $profileName);
+      if ($ejaan === null) {
+        return ['success' => false, 'message' => "Profile \"{$profileName}\" tidak ada di MikroTik."];
+      }
+      $profileName = $ejaan;
 
       // Set profile baru
       $setQuery = new Query('/ppp/secret/set');
@@ -383,7 +412,7 @@ class MikrotikService
       $originalProfile = $secrets[0]['profile'] ?? 'default';
 
       // Jangan isolir jika sudah di profile isolir
-      if (strtoupper($originalProfile) === strtoupper($isolirProfile)) {
+      if (self::isIsolirProfile($originalProfile)) {
         // Sudah isolir di router = tujuan tercapai: sukses supaya pemanggil menyamakan DB
         return [
           'success' => true,
@@ -391,8 +420,16 @@ class MikrotikService
           'session_kicked' => true,
           'message' => "User '{$pppoeUsername}' sudah berada di profile isolir di router (tidak ada perubahan).",
           'original_profile' => $originalProfile,
+          'isolir_profile' => $originalProfile,
         ];
       }
+
+      // Pakai ejaan profile yang benar-benar ada di router (mis. "isolir" huruf kecil)
+      $ejaan = $this->ejaanProfile($client, $isolirProfile);
+      if ($ejaan === null) {
+        return ['success' => false, 'message' => "Profile \"{$isolirProfile}\" belum ada di MikroTik. Buat dulu profile isolir di router."];
+      }
+      $isolirProfile = $ejaan;
 
       // Set profile ke isolir
       $setQuery = new Query('/ppp/secret/set');
@@ -408,7 +445,8 @@ class MikrotikService
         'success' => true,
         'session_kicked' => $sesiDitendang,
         'message' => "User '{$pppoeUsername}' berhasil diisolir." . ($sesiDitendang ? '' : ' Sesi aktif gagal diputus, pelanggan harus reconnect agar isolir berlaku.'),
-        'original_profile' => $originalProfile
+        'original_profile' => $originalProfile,
+        'isolir_profile' => $isolirProfile,
       ];
     } catch (\Exception $e) {
       Log::error("Gagal isolir PPPoE '{$pppoeUsername}': " . $e->getMessage());
@@ -436,6 +474,12 @@ class MikrotikService
       }
 
       $secretId = $secrets[0]['.id'];
+
+      $ejaan = $this->ejaanProfile($client, $originalProfile);
+      if ($ejaan === null) {
+        return ['success' => false, 'message' => "Profile \"{$originalProfile}\" tidak ada di MikroTik. Atur paket pelanggan ke profile yang ada."];
+      }
+      $originalProfile = $ejaan;
 
       // Sudah memakai profile aktif = tujuan tercapai (tanpa putus sesi)
       if (($secrets[0]['profile'] ?? null) === $originalProfile) {
@@ -475,7 +519,10 @@ class MikrotikService
   public function fetchSecretsForSync(int $idMikrotik): array
   {
     try {
-      $secrets = MikrotikMulti::commandApi($idMikrotik, '/ppp/secret/print', ['service' => 'pppoe']);
+      $semuaSecret = MikrotikMulti::commandApi($idMikrotik, '/ppp/secret/print');
+      // Service "any" (default RouterOS) juga dipakai untuk PPPoE, jadi ikut diambil
+      $secrets = array_filter($semuaSecret, fn($s) => in_array($s['service'] ?? 'any', ['pppoe', 'any'], true));
+      $cariPaket = $this->pencariPaket();
 
       // Ambil active sessions untuk IP dinamis (secret tanpa remote-address)
       $activeMap = [];
@@ -490,7 +537,7 @@ class MikrotikService
 
       // Ambil semua user mikrotik detail yang terhubung ke server ini (match by nama secret saja)
       // (termasuk detail yang idMikrotik-nya masih kosong; yang sudah terikat ke router ini diutamakan)
-      $existingUsers = Lamtim_user_mikrotik_details::with('user:id,name')
+      $existingUsers = Lamtim_user_mikrotik_details::with('user:id,name,isActive')
         ->where(fn($q) => $q->where('idMikrotik', $idMikrotik)->orWhereNull('idMikrotik'))
         ->orderByRaw('idMikrotik IS NULL')
         ->get()
@@ -513,12 +560,26 @@ class MikrotikService
         // Match by namaMikrotikUser saja (id API bisa tabrakan antar server)
         $existing = $existingUsers->get($name);
 
+        // Masalah paket yang membuat pelanggan tidak/salah ditagih, untuk diperingatkan sebelum sinkron
+        $profile = $secret['profile'] ?? 'default';
+        $paket = $cariPaket($profile);
+        $masalahPaket = null;
+        if (!self::isIsolirProfile($profile)) {
+          if (!$paket) {
+            $masalahPaket = 'tanpa_paket';
+          } elseif ((float) $paket->price <= 0 && stripos((string) $paket->nama, 'gratis') === false) {
+            $masalahPaket = 'harga_0';
+          }
+        }
+
         $result[] = [
           'mikrotik_id'    => $apiId,
           'name'           => $name,
           'password'       => $secret['password'] ?? '',
           'service'        => $secret['service'] ?? 'pppoe',
-          'profile'        => $secret['profile'] ?? 'default',
+          'profile'        => $profile,
+          'paket_nama'     => $paket->nama ?? null,
+          'masalah_paket'  => $masalahPaket,
           'remote_address' => $ip,
           'disabled'       => ($secret['disabled'] ?? 'false') === 'true',
           'comment'        => $secret['comment'] ?? '',
@@ -529,11 +590,42 @@ class MikrotikService
         ];
       }
 
-      return ['success' => true, 'data' => $result];
+      // Pelanggan router ini yang secret-nya sudah tidak ada di router (dihapus/di-rename): tetap aktif & ditagih
+      // Router membalas daftar kosong (mis. user API tanpa hak baca): jangan anggap semua pelanggan orphan
+      $namaDiRouter = array_flip(array_column($semuaSecret, 'name'));
+      $tagihanAktif = Lamtim_user_details::where('statusTagihan', 1)->pluck('idUser')->flip();
+      $orphans = collect($semuaSecret ? $existingUsers : [])
+        ->filter(fn($d) => (int) $d->idMikrotik === $idMikrotik && !isset($namaDiRouter[$d->namaMikrotikUser])
+          && ($d->user->isActive ?? 0) && isset($tagihanAktif[$d->idUser]))
+        ->map(fn($d) => ['db_id' => $d->id, 'name' => $d->namaMikrotikUser, 'db_user_name' => $d->user->name ?? '-'])
+        ->values()
+        ->all();
+
+      return ['success' => true, 'data' => $result, 'orphans' => $orphans];
     } catch (\Exception $e) {
       Log::error("Gagal fetch secrets untuk sync dari Mikrotik ID {$idMikrotik}: " . $e->getMessage());
       return ['success' => false, 'data' => [], 'message' => 'Gagal terhubung ke MikroTik (detail di log server).'];
     }
+  }
+
+  /**
+   * Pencocok profile router -> paket (semua paket dimuat sekali, menghindari N+1).
+   * Profile di router dibuat dari kode paket: cocokkan kode dulu, baru nama, huruf besar/kecil diabaikan.
+   * Profile isolir tidak pernah cocok ke paket.
+   */
+  private function pencariPaket(): \Closure
+  {
+    $allPakets = \App\Models\Lamtim_paket::all();
+    $byKode = $allPakets->keyBy(fn($p) => mb_strtolower((string) $p->kode));
+    $byNama = $allPakets->keyBy(fn($p) => mb_strtolower((string) $p->nama));
+
+    return function (string $profile) use ($byKode, $byNama) {
+      if (self::isIsolirProfile($profile)) {
+        return null;
+      }
+      $kunci = mb_strtolower($profile);
+      return $byKode[$kunci] ?? $byNama[$kunci] ?? null;
+    };
   }
 
   /**
@@ -545,12 +637,10 @@ class MikrotikService
     $updated = 0;
     $failed = 0;
     $errors = [];
+    // Catatan untuk admin (bukan kegagalan): paket belum siap, secret nonaktif, dsb.
+    $warnings = [];
 
-    // Pre-load semua paket untuk mapping (menghindari N+1 query).
-    // Profile di router dibuat dari kode paket, jadi cocokkan by kode dulu, baru by nama.
-    $allPakets = \App\Models\Lamtim_paket::all();
-    $paketByKode = $allPakets->keyBy('kode');
-    $paketByNama = $allPakets->keyBy('nama');
+    $cariPaket = $this->pencariPaket();
 
     // Pre-load detail yang mungkin dicocokkan: by id kiriman klien & by nama secret.
     // Hanya baris milik router ini (atau idMikrotik kosong) yang dipakai; db_id dari klien tidak dipercaya mentah.
@@ -567,8 +657,10 @@ class MikrotikService
       try {
         $profileName = $secret['profile'] ?? 'default';
         // Awalan ISOLIR (mis. "ISOLIR-EXP") juga profile isolir, bukan paket pelanggan
-        $isIsolirProfile = str_starts_with(strtoupper($profileName), strtoupper(self::ISOLIR_PROFILE));
-        $paket = $isIsolirProfile ? null : ($paketByKode[$profileName] ?? $paketByNama[$profileName] ?? null);
+        $isIsolirProfile = self::isIsolirProfile($profileName);
+        $paket = $cariPaket($profileName);
+        // Secret dinonaktifkan di router: dicatat, tagihan pelanggan lama tidak diubah otomatis
+        $disabled = filter_var($secret['disabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $idPaket = $paket->id ?? null;
         $idKategori = $paket->idKategori ?? null;
 
@@ -590,7 +682,11 @@ class MikrotikService
               'password'             => $secret['password'] ?? $mikrotikDetail->password,
               // Pelanggan offline (IP kosong) → pertahankan IP terakhir yang diketahui
               'localAdress'          => !empty($secret['remote_address']) ? $secret['remote_address'] : $mikrotikDetail->localAdress,
+              'ppp_secret_nonaktif'  => $disabled ? 1 : 0,
             ];
+            if ($disabled && !$mikrotikDetail->ppp_secret_nonaktif) {
+              $warnings[] = "{$secret['name']}: secret nonaktif (disabled) di router, tagihan tetap berjalan. Nonaktifkan tagihan manual bila sudah berhenti langganan.";
+            }
 
             // statusIsolir mengikuti router: 1 bila profile router = ISOLIR, selain itu 0
             $data['statusIsolir'] = $isIsolirProfile ? 1 : 0;
@@ -603,13 +699,20 @@ class MikrotikService
             // dipertahankan supaya "Aktifkan" mengembalikan profile yang benar.
             $sedangIsolir = $isIsolirProfile;
             if (!$sedangIsolir) {
+              // Paket hanya ikut router bila profile-nya benar-benar diganti di router (atau belum punya paket).
+              // Profile sama tapi paket billing beda = diatur admin (mis. pelanggan gratis ber-profile 7M): jangan ditimpa.
+              // Profile tersimpan kosong = belum diketahui, bukan "berubah"
+              $profilBerubah = !empty($mikrotikDetail->profileMikrotikUser)
+                && mb_strtolower($mikrotikDetail->profileMikrotikUser) !== mb_strtolower($profileName);
               $data['profileMikrotikUser'] = $profileName;
-              if ($paket) {
+              if ($paket && ($profilBerubah || !$mikrotikDetail->idPaket)) {
                 $data['idPaket'] = $idPaket;
                 $data['idKategori'] = $idKategori;
-              } elseif ($mikrotikDetail->idPaket) {
+              } elseif ($paket && (int) $paket->id !== (int) $mikrotikDetail->idPaket) {
+                $warnings[] = "{$secret['name']}: profile \"{$profileName}\" cocok paket \"{$paket->nama}\", tapi billing memakai paket lain. Tidak diubah; pakai Ganti Paket bila memang perlu.";
+              } elseif (!$paket && $mikrotikDetail->idPaket) {
                 // Jangan kosongkan paket: tanpa paket, pelanggan dilewati saat generate tagihan
-                $errors[] = "{$secret['name']}: profile \"{$profileName}\" tidak cocok dengan kode/nama paket mana pun, paket lama dipertahankan.";
+                $warnings[] = "{$secret['name']}: profile \"{$profileName}\" tidak cocok dengan kode/nama paket mana pun, paket lama dipertahankan.";
               }
             }
 
@@ -627,7 +730,7 @@ class MikrotikService
             continue;
           }
           // Buat user baru dalam transaksi
-          DB::transaction(function () use ($secret, $idMikrotik, $profileName, $isIsolirProfile, $idPaket, $idKategori, &$created) {
+          DB::transaction(function () use ($secret, $idMikrotik, $profileName, $isIsolirProfile, $idPaket, $idKategori, $disabled, &$created) {
             // 1. Create User
             // Password login acak: password PPPoE diketahui pelanggan & tertulis di router,
             // jadi tidak boleh dipakai sebagai password login (portal pelanggan nanti diatur terpisah)
@@ -645,7 +748,8 @@ class MikrotikService
               'idUser'       => $user->id,
               'tglDafatar'   => now()->format('Y-m-d'),
               'statusPpn'    => 0,
-              'statusTagihan'=> 1,
+              // Secret nonaktif di router: jangan ditagih sampai admin mengaktifkan tagihannya
+              'statusTagihan'=> $disabled ? 0 : 1,
               'jenisBayar'   => 1,
             ]);
 
@@ -663,11 +767,22 @@ class MikrotikService
               'localAdress'         => $secret['remote_address'] ?? null,
               // Secret yang di router sedang ber-profile ISOLIR langsung tercatat terisolir
               'statusIsolir'        => $isIsolirProfile ? 1 : 0,
+              'ppp_secret_nonaktif' => $disabled ? 1 : 0,
             ]);
 
             $created++;
           });
           $namaTerpakai->put($secret['name'], 0); // cegah dobel dalam satu batch
+          if (!$paket) {
+            $warnings[] = $isIsolirProfile
+              ? "{$secret['name']}: dibuat dalam keadaan terisolir tanpa paket. Atur paketnya sebelum diaktifkan."
+              : "{$secret['name']}: dibuat tanpa paket (profile \"{$profileName}\" tidak cocok kode/nama paket), tidak akan ditagih sampai paketnya diatur.";
+          } elseif ((float) $paket->price <= 0 && stripos((string) $paket->nama, 'gratis') === false) {
+            $warnings[] = "{$secret['name']}: paket \"{$paket->nama}\" masih Rp 0. Atur harganya di menu Paket Internet.";
+          }
+          if ($disabled) {
+            $warnings[] = "{$secret['name']}: secret nonaktif di router, dibuat dengan tagihan nonaktif.";
+          }
         }
       } catch (\Exception $e) {
         $failed++;
@@ -682,6 +797,7 @@ class MikrotikService
       'updated' => $updated,
       'failed'  => $failed,
       'errors'  => $errors,
+      'warnings' => $warnings,
     ];
   }
 }

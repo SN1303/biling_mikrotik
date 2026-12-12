@@ -6,22 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Lamtim_kategori;
 use App\Models\Lamtim_paket;
 use App\Models\Lamtim_mikrotik;
-use App\Models\Lamtim_user_mikrotik_details;
 use App\Services\MikrotikMulti;
 use App\Services\MikrotikService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class SyncController extends Controller
 {
-    protected $mikrotikService;
-
-    public function __construct(MikrotikService $mikrotikService)
-    {
-        $this->mikrotikService = $mikrotikService;
-    }
-
     /**
      * Uji login ke MikroTik dulu agar error asli (password salah, router mati, dll)
      * bisa ditampilkan ke user, bukan sekadar "gagal" / "berhasil 0 data".
@@ -114,18 +105,26 @@ class SyncController extends Controller
             $baru = [];
             $diperbarui = 0;
 
+            // Profile router dibuat dari KODE paket: cocokkan kode dulu, baru nama (huruf besar/kecil diabaikan)
+            $semuaPaket = Lamtim_paket::all();
+            $paketByKode = $semuaPaket->keyBy(fn($x) => mb_strtolower((string) $x->kode));
+            $paketByNama = $semuaPaket->keyBy(fn($x) => mb_strtolower((string) $x->nama));
+
             foreach ($profiles as $p) {
                 $name = $p['name'] ?? null;
-                // Profile ISOLIR adalah profile pemblokiran, bukan paket yang dijual
-                if (!$name || $name == 'default' || $name == 'default-encryption' || $name === MikrotikService::ISOLIR_PROFILE) continue;
+                // Profile ISOLIR (termasuk berawalan ISOLIR) adalah profile pemblokiran, bukan paket yang dijual
+                if (!$name || $name == 'default' || $name == 'default-encryption' || MikrotikService::isIsolirProfile($name)) continue;
 
-                $paket = Lamtim_paket::where('nama', $name)->first();
+                $kunci = mb_strtolower($name);
+                $paket = $paketByKode[$kunci] ?? $paketByNama[$kunci] ?? null;
 
                 if ($paket) {
                     // Paket sudah ada: HANYA perbarui data teknis dari MikroTik.
-                    // Harga, kategori, kode & status aktif yang diatur admin TIDAK ditimpa
+                    // Harga, kategori & status aktif yang diatur admin TIDAK ditimpa
                     // (dulu harga di-reset ke 0 → tagihan pelanggan jadi Rp 0 / "gratis").
+                    // Kode = ejaan profile router: dipakai saat memasang profile, dan RouterOS peka huruf besar/kecil
                     $paket->update([
+                        'kode' => $name,
                         'speed_limit' => $p['rate-limit'] ?? $paket->speed_limit,
                         'ip_pool' => $p['remote-address'] ?? $paket->ip_pool,
                     ]);
@@ -139,9 +138,9 @@ class SyncController extends Controller
                     ? $kategoriGratis->id
                     : $idKategoriDefault;
 
-                Lamtim_paket::create([
+                $paketBaru = Lamtim_paket::create([
                     'idKategori' => $idKategori,
-                    'kode' => strtoupper(str_replace(' ', '_', $name)),
+                    'kode' => $name,
                     'nama' => $name,
                     'price' => 0,
                     'description' => "Profil MikroTik: $name",
@@ -149,6 +148,9 @@ class SyncController extends Controller
                     'ip_pool' => $p['remote-address'] ?? null,
                     'isActive' => 1,
                 ]);
+                // Profile kembar (beda huruf besar/kecil) di router tidak membuat paket dobel
+                $paketByKode[mb_strtolower($paketBaru->kode)] = $paketBaru;
+                $paketByNama[$kunci] = $paketBaru;
                 $baru[] = $name;
             }
 
@@ -215,70 +217,6 @@ class SyncController extends Controller
             return response()->json([
                 'status' => true, 
                 'message' => "Berhasil sinkronisasi $countPool IP Pool dan $countAddr Address List."
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Sync gagal: ' . $e->getMessage());
-            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
-        }
-    }
-
-    /**
-     * Ambil daftar pelanggan dari MikroTik (tanpa eksekusi sync)
-     */
-    public function fetchPelangganList(Request $request)
-    {
-        $request->validate(['id_mikrotik' => 'required|integer']);
-        
-        // Naikkan batas waktu untuk pengambilan data dari MikroTik (10 Menit)
-        set_time_limit(600); 
-
-        try {
-            $fetch = $this->mikrotikService->fetchSecretsForSync($request->id_mikrotik);
-            if (!$fetch['success']) return response()->json(['status' => false, 'message' => $fetch['message']]);
-
-            return response()->json([
-                'status' => true,
-                'data' => $fetch['data'],
-                'total' => count($fetch['data'])
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Sync gagal: ' . $e->getMessage());
-            return response()->json(['status' => false, 'message' => 'Proses sinkron gagal (detail di log server).']);
-        }
-    }
-
-    /**
-     * Eksekusi sinkronisasi untuk satu batch pelanggan
-     */
-    public function syncPelangganBatch(Request $request)
-    {
-        $request->validate([
-            'id_mikrotik' => 'required|integer|exists:lamtim_mikrotiks,id',
-            'secrets' => 'required|array|max:500',
-            'secrets.*.mikrotik_id' => 'required|string',
-            'secrets.*.name' => 'required|string|max:255',
-            'secrets.*.password' => 'nullable|string|max:255',
-            'secrets.*.service' => 'nullable|string|max:50',
-            'secrets.*.profile' => 'nullable|string|max:255',
-            'secrets.*.remote_address' => 'nullable|string|max:50',
-            'secrets.*.status' => 'required|in:new,existing',
-            'secrets.*.db_id' => 'nullable|integer',
-        ]);
-
-        // Beri waktu ekstra untuk setiap batch yang diproses
-        set_time_limit(120);
-        
-        try {
-            $idMikrotik = $request->id_mikrotik;
-            $secrets = $request->input('secrets');
-
-            // 1. Eksekusi Sync ke Billing
-            $syncBilling = $this->mikrotikService->executeSyncCustomers($idMikrotik, $secrets);
-
-            return response()->json([
-                'status' => true,
-                'processed' => count($secrets),
-                'details' => $syncBilling
             ]);
         } catch (\Exception $e) {
             Log::error('Sync gagal: ' . $e->getMessage());

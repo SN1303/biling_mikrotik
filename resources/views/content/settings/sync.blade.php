@@ -111,22 +111,10 @@
                                     <span class="avatar-initial rounded-circle bg-label-success"><i class="mdi mdi-account-group mdi-24px"></i></span>
                                 </div>
                                 <h5 class="mb-2">4. Sinkron Pelanggan</h5>
-                                <p class="text-muted small">Sinkronisasi data Secret MikroTik ke Billing dengan progress.</p>
-                                
-                                <div id="progress-container" class="mb-3 d-none">
-                                    <div class="progress" style="height: 20px;">
-                                        <div id="sync-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
-                                    </div>
-                                    <small id="progress-text" class="text-muted mt-1 d-block">Memproses 0 dari 0...</small>
-                                </div>
-
-                                <button class="btn btn-success w-100 btn-sync" data-type="pelanggan" id="btn-sync-pelanggan" disabled>
-                                    <i class="mdi mdi-sync me-1"></i> Mulai Sinkron
-                                </button>
-                                <div class="sync-status mt-3 d-none" id="status-pelanggan">
-                                    <div class="spinner-border spinner-border-sm text-success me-2" role="status"></div>
-                                    <span class="small fw-bold">Menyiapkan data...</span>
-                                </div>
+                                <p class="text-muted small">Pilih secret yang disinkron, cek paket yang belum cocok / masih Rp 0, dan pelanggan yang secret-nya sudah tidak ada di router.</p>
+                                <a href="{{ route('mikrotik.sync-customers') }}" class="btn btn-success w-100 disabled" id="link-sync-pelanggan" aria-disabled="true" tabindex="-1">
+                                    <i class="mdi mdi-arrow-right-circle me-1"></i> Buka Sinkron Pelanggan
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -159,7 +147,23 @@ $(function() {
         logs.prepend(`<div class="mb-1 ${color}">[${time}] ${escHtml(msg)}</div>`);
     }
 
-    $('.btn-sync:not(#btn-sync-pelanggan)').on('click', function() {
+    // Ganti router: sinkron kategori/jaringan/paket harus diulang untuk router yang baru
+    $('#mikrotik-select').on('change', function() {
+        $('.sync-card').removeClass('bg-label-success border-success');
+        $('[data-type="kategori"]').prop('disabled', false).html('<i class="mdi mdi-check-circle-outline me-1"></i> Verifikasi Data');
+        $('[data-type="jaringan"], [data-type="paket"]').prop('disabled', true).html('<i class="mdi mdi-sync me-1"></i> Mulai Sinkron');
+        $('#category-select').prop('disabled', true);
+        $('#link-sync-pelanggan').addClass('disabled').attr({ 'aria-disabled': 'true', tabindex: '-1' });
+        addLog('Router diganti, mulai lagi dari langkah 1.', 'info');
+    });
+
+    $('#link-sync-pelanggan').on('click', function(e) {
+        // .disabled hanya mematikan klik mouse; Enter dari keyboard tetap harus ditolak
+        if ($(this).hasClass('disabled')) { e.preventDefault(); return; }
+        this.href = "{{ route('mikrotik.sync-customers') }}?mikrotik=" + encodeURIComponent($('#mikrotik-select').val());
+    });
+
+    $('.btn-sync').on('click', function() {
         const btn = $(this);
         const type = btn.data('type');
         const idMikrotik = $('#mikrotik-select').val();
@@ -181,6 +185,8 @@ $(function() {
             },
             success: function(res) {
                 status.addClass('d-none');
+                // Router diganti saat permintaan berjalan: hasil router lama jangan membuka langkah berikutnya
+                if (idMikrotik !== $('#mikrotik-select').val()) return;
                 if (res.status) {
                     addLog(res.message, 'success');
                     card.addClass('bg-label-success border-success');
@@ -199,7 +205,11 @@ $(function() {
                     } else if (type === 'jaringan') {
                         $('[data-type="paket"]').prop('disabled', false);
                     } else if (type === 'paket') {
-                        $('[data-type="pelanggan"]').prop('disabled', false);
+                        $('#link-sync-pelanggan').removeClass('disabled').attr({ 'aria-disabled': 'false', tabindex: '0' });
+                        // Paket baru masih Rp 0: wajib diatur dulu, kalau tidak pelanggannya dilewati saat generate tagihan
+                        if (res.message.includes('PERHATIAN')) {
+                            Swal.fire({ icon: 'warning', title: 'Atur harga paket baru', text: res.message });
+                        }
                     }
                 } else {
                     handleSyncError(res.message, btn, status, null);
@@ -210,106 +220,6 @@ $(function() {
             }
         });
     });
-
-    // Logic khusus untuk tombol Pelanggan (Batching)
-    $('#btn-sync-pelanggan').on('click', function() {
-        const btn = $(this);
-        const idMikrotik = $('#mikrotik-select').val();
-        const card = btn.closest('.sync-card');
-        const status = $('#status-pelanggan');
-        const progressContainer = $('#progress-container');
-        const progressBar = $('#sync-progress-bar');
-        const progressText = $('#progress-text');
-
-        btn.prop('disabled', true).html('<i class="mdi mdi-loading mdi-spin me-1"></i> Menyinkronkan...');
-        status.removeClass('d-none');
-        progressContainer.removeClass('d-none');
-        progressBar.css('width', '0%').text('0%');
-        progressText.text('Mengambil data dari MikroTik...');
-        addLog(`Memulai sinkronisasi pelanggan...`, 'info');
-
-        // Step 1: Ambil daftar list
-        $.ajax({
-            url: `/settings/sync/pelanggan-list`,
-            method: 'POST',
-            data: { _token: '{{ csrf_token() }}', id_mikrotik: idMikrotik },
-            success: function(res) {
-                if (res.status) {
-                    const totalData = res.total;
-                    const secrets = res.data;
-                    
-                    if (totalData === 0) {
-                        status.addClass('d-none');
-                        progressBar.css('width', '100%').text('100%');
-                        progressText.text('Selesai! Tidak ada data.');
-                        addLog('Tidak ada pelanggan yang perlu disinkronisasi.', 'info');
-                        btn.html('<i class="mdi mdi-sync me-1"></i> Sinkron Ulang').prop('disabled', false);
-                        return;
-                    }
-
-                    addLog(`Ditemukan ${totalData} pelanggan. Memulai proses batch...`, 'info');
-                    processBatch(secrets, totalData, 0, idMikrotik, progressBar, progressText, status, btn);
-                } else {
-                    handleSyncError(res.message, btn, status, progressContainer);
-                }
-            },
-            error: function(xhr) {
-                handleSyncError(xhr.responseJSON?.message || 'Gagal mengambil data', btn, status, progressContainer);
-            }
-        });
-    });
-
-    function processBatch(allSecrets, totalData, currentIndex, idMikrotik, progressBar, progressText, status, btn) {
-        const batchSize = 10;
-        const currentBatch = allSecrets.slice(currentIndex, currentIndex + batchSize);
-        if (currentIndex === 0) {
-            window.syncGagal = 0;
-            window.syncErrors = [];
-        }
-
-        if (currentBatch.length === 0) {
-            // Selesai
-            status.addClass('d-none');
-            btn.html('<i class="mdi mdi-sync me-1"></i> Sinkron Ulang').prop('disabled', false);
-            progressText.text(`Selesai memproses ${totalData} data.`);
-            if (window.syncGagal > 0) {
-                // Secret yang ditolak server (mis. username sudah dipakai pelanggan lain) jangan dilaporkan sukses
-                window.syncErrors.slice(0, 20).forEach(e => addLog(`GAGAL: ${e}`, 'error'));
-                addLog(`Sinkronisasi selesai dengan ${window.syncGagal} data gagal.`, 'error');
-                Swal.fire({ icon: 'warning', title: 'Selesai dengan catatan', text: `${window.syncGagal} data gagal disinkronkan. Lihat log di bawah.` });
-            } else {
-                addLog(`Sinkronisasi pelanggan selesai.`, 'success');
-                Swal.fire({ icon: 'success', title: 'Berhasil!', text: 'Sinkronisasi pelanggan selesai.', timer: 2000, showConfirmButton: false });
-            }
-            return;
-        }
-
-        const processedSoFar = Math.min(currentIndex + batchSize, totalData);
-        const percent = Math.round((processedSoFar / totalData) * 100);
-
-        $.ajax({
-            url: `/settings/sync/pelanggan-batch`,
-            method: 'POST',
-            data: { _token: '{{ csrf_token() }}', id_mikrotik: idMikrotik, secrets: currentBatch },
-            success: function(res) {
-                if (res.status) {
-                    window.syncGagal += Number((res.details || {}).failed || 0);
-                    window.syncErrors.push(...((res.details || {}).errors || []));
-                    // Update UI
-                    progressBar.css('width', `${percent}%`).text(`${percent}%`);
-                    progressText.text(`Memproses ${processedSoFar} dari ${totalData}...`);
-                    
-                    // Lanjut batch berikutnya
-                    processBatch(allSecrets, totalData, currentIndex + batchSize, idMikrotik, progressBar, progressText, status, btn);
-                } else {
-                    handleSyncError(res.message, btn, status, $('#progress-container'));
-                }
-            },
-            error: function(xhr) {
-                handleSyncError(xhr.responseJSON?.message || 'Gagal memproses batch', btn, status, $('#progress-container'));
-            }
-        });
-    }
 
     function handleSyncError(msg, btn, status, progressContainer) {
         status.addClass('d-none');

@@ -59,9 +59,26 @@
 <script>
 let currentMikrotikId = null;
 let secretsData = [];
+let orphansData = [];
 let currentFilter = 'all';
+// Index secret yang tidak dicentang: pilihan tetap terjaga saat filter diganti
+let unchecked = new Set();
+
+const LABEL_MASALAH = {
+  tanpa_paket: 'Profile tidak cocok paket mana pun: pelanggan tidak akan ditagih',
+  harga_0: 'Paket masih Rp 0: pelanggan dilewati saat generate tagihan',
+};
 
 $(document).ready(function() {
+  // Dibuka dari wizard Sinkronisasi Sistem: ?mikrotik=ID
+  const dariUrl = new URLSearchParams(window.location.search).get('mikrotik');
+  if (dariUrl && $(`#selectMikrotik option[value="${CSS.escape(dariUrl)}"]`).length) {
+    $('#selectMikrotik').val(dariUrl);
+    currentMikrotikId = dariUrl;
+    $('#btn-fetch').removeClass('d-none');
+    fetchSecrets(dariUrl);
+  }
+
   $('#selectMikrotik').on('change', function() {
     currentMikrotikId = $(this).val();
     if (!currentMikrotikId) {
@@ -92,17 +109,24 @@ $(document).ready(function() {
   // Check all
   $(document).on('change', '#checkAll', function() {
     const checked = $(this).is(':checked');
-    $('.sync-check:visible').prop('checked', checked);
+    $('.sync-check:visible').prop('checked', checked).each(function() {
+      const idx = parseInt($(this).data('index'));
+      checked ? unchecked.delete(idx) : unchecked.add(idx);
+    });
     updateSyncButton();
   });
 
   $(document).on('change', '.sync-check', function() {
+    const idx = parseInt($(this).data('index'));
+    $(this).is(':checked') ? unchecked.delete(idx) : unchecked.add(idx);
     updateSyncButton();
   });
 });
 
 function resetUI() {
   secretsData = [];
+  orphansData = [];
+  unchecked = new Set();
   $('#sync-container').html(`
     <div class="alert alert-info mb-0">
       <i class="mdi mdi-information-outline me-1"></i>
@@ -134,6 +158,10 @@ function fetchSecrets(idMikrotik) {
       $('#btn-fetch').prop('disabled', false).html('<i class="mdi mdi-cloud-download me-1"></i>Fetch');
       if (!response.error) {
         secretsData = response.data;
+        orphansData = response.orphans || [];
+        // Secret baru ber-service "any" tanpa paket kemungkinan bukan pelanggan (VPN/admin): tidak dicentang
+        unchecked = new Set(secretsData.flatMap((s, i) =>
+          s.status === 'new' && s.service === 'any' && s.masalah_paket === 'tanpa_paket' ? [i] : []));
         showStats(secretsData);
         renderTable(secretsData);
         $('#btn-sync').removeClass('d-none');
@@ -163,21 +191,35 @@ function showStats(data) {
 }
 
 function renderTable(data) {
-  let filtered = data;
-  if (currentFilter === 'new') filtered = data.filter(d => d.status === 'new');
-  else if (currentFilter === 'existing') filtered = data.filter(d => d.status === 'existing');
+  // Simpan index asli sekali (bukan indexOf per baris: O(n²) untuk ribuan secret)
+  let filtered = data.map((s, idx) => ({ s, idx }));
+  if (currentFilter === 'new') filtered = filtered.filter(r => r.s.status === 'new');
+  else if (currentFilter === 'existing') filtered = filtered.filter(r => r.s.status === 'existing');
+
+  // Pelanggan yang secret-nya sudah tidak ada di router tetap aktif & ditagih: tampilkan agar dicek admin
+  let orphanHtml = '';
+  if (orphansData.length) {
+    const daftar = orphansData.map(o => `<li><strong>${escHtml(o.name)}</strong> <span class="text-muted">(${escHtml(o.db_user_name)})</span></li>`).join('');
+    orphanHtml = `
+      <div class="alert alert-warning">
+        <div class="fw-semibold mb-1"><i class="mdi mdi-account-alert me-1"></i>${orphansData.length} pelanggan di billing tidak punya secret di router ini</div>
+        <small>Secret-nya mungkin dihapus atau di-rename. Mereka tetap aktif dan tetap ditagih. Cek lalu nonaktifkan/perbaiki di menu Pelanggan.</small>
+        <ul class="small mb-0 mt-2" style="max-height:120px;overflow-y:auto">${daftar}</ul>
+      </div>`;
+  }
 
   if (!filtered.length) {
-    $('#sync-container').html(`
+    $('#sync-container').html(orphanHtml + `
       <div class="alert alert-warning mb-0">
         <i class="mdi mdi-alert me-1"></i>Tidak ada data untuk ditampilkan.
       </div>
     `);
+    updateSyncButton();
     return;
   }
 
   let rows = '';
-  filtered.forEach(function(s, i) {
+  filtered.forEach(function({ s, idx }, i) {
     const statusBadge = s.status === 'new'
       ? '<span class="badge status-new">Baru</span>'
       : '<span class="badge status-existing">Sudah Ada</span>';
@@ -188,11 +230,15 @@ function renderTable(data) {
       ? `<small class="text-muted d-block">${escHtml(s.db_user_name || "-")}</small>`
       : '';
 
+    const paketInfo = s.masalah_paket
+      ? `<span class="badge bg-label-warning d-block mt-1" title="${escHtml(LABEL_MASALAH[s.masalah_paket] || '')}"><i class="mdi mdi-alert"></i> ${s.masalah_paket === 'harga_0' ? 'Paket Rp 0' : 'Tanpa paket'}</span>`
+      : (s.paket_nama ? `<small class="text-muted d-block">${escHtml(s.paket_nama)}</small>` : '');
+
     rows += `<tr>
-      <td><input type="checkbox" class="form-check-input sync-check" data-index="${data.indexOf(s)}" checked></td>
+      <td><input type="checkbox" class="form-check-input sync-check" data-index="${idx}" ${unchecked.has(idx) ? '' : 'checked'}></td>
       <td>${i + 1}</td>
       <td><strong>${escHtml(s.name)}</strong>${dbInfo}</td>
-      <td>${escHtml(s.profile || "-")}</td>
+      <td>${escHtml(s.profile || "-")}${s.service === 'any' ? ' <small class="text-muted">(service any)</small>' : ''}${paketInfo}</td>
       <td><code>${escHtml(s.remote_address || "-")}</code></td>
       <td>${statusBadge}</td>
       <td>${disabledBadge}</td>
@@ -200,7 +246,8 @@ function renderTable(data) {
     </tr>`;
   });
 
-  const html = `
+  const semuaDicentang = filtered.every(r => !unchecked.has(r.idx));
+  const html = orphanHtml + `
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <div class="filter-pills d-flex gap-1">
       <button class="btn btn-sm ${currentFilter === 'all' ? 'btn-primary active' : 'btn-outline-primary'} filter-pill" data-filter="all">Semua</button>
@@ -208,7 +255,7 @@ function renderTable(data) {
       <button class="btn btn-sm ${currentFilter === 'existing' ? 'btn-success active' : 'btn-outline-success'} filter-pill" data-filter="existing">Sudah Ada</button>
     </div>
     <div class="ms-auto check-all-wrap">
-      <input type="checkbox" class="form-check-input" id="checkAll" checked>
+      <input type="checkbox" class="form-check-input" id="checkAll" ${semuaDicentang ? 'checked' : ''}>
       <label class="form-check-label small" for="checkAll">Pilih Semua</label>
     </div>
   </div>
@@ -234,8 +281,13 @@ function renderTable(data) {
   updateSyncButton();
 }
 
+// Pilihan berlaku lintas filter: semua secret kecuali yang tidak dicentang
+function indexTerpilih() {
+  return secretsData.map((_, i) => i).filter(i => !unchecked.has(i));
+}
+
 function updateSyncButton() {
-  const checked = $('.sync-check:checked').length;
+  const checked = indexTerpilih().length;
   if (checked > 0) {
     $('#btn-sync').prop('disabled', false).html(`<i class="mdi mdi-sync me-1"></i>Sinkron (${checked})`);
   } else {
@@ -244,10 +296,7 @@ function updateSyncButton() {
 }
 
 function executeSync() {
-  const selectedIndices = [];
-  $('.sync-check:checked').each(function() {
-    selectedIndices.push(parseInt($(this).data('index')));
-  });
+  const selectedIndices = indexTerpilih();
 
   if (!selectedIndices.length) {
     Swal.fire({ icon: 'warning', title: 'Peringatan', text: 'Pilih minimal satu secret untuk disinkron.', buttonsStyling: false, customClass: { confirmButton: 'btn btn-primary' } });
@@ -257,6 +306,22 @@ function executeSync() {
   const selectedSecrets = selectedIndices.map(i => secretsData[i]);
   const newCount = selectedSecrets.filter(s => s.status === 'new').length;
   const existCount = selectedSecrets.filter(s => s.status === 'existing').length;
+  const tanpaPaket = selectedSecrets.filter(s => s.masalah_paket === 'tanpa_paket');
+  const harga0 = selectedSecrets.filter(s => s.masalah_paket === 'harga_0');
+  const contoh = list => list.slice(0, 5).map(s => escHtml(s.profile)).filter((v, i, a) => a.indexOf(v) === i).join(', ');
+
+  let peringatan = '';
+  if (tanpaPaket.length || harga0.length) {
+    peringatan = `
+      <div class="alert alert-warning text-start small mt-3 mb-0">
+        <div class="fw-semibold mb-1">Paket belum siap, pelanggan ini tidak akan ditagih:</div>
+        <ul class="mb-1">
+          ${tanpaPaket.length ? `<li>${tanpaPaket.length} secret profile-nya tidak cocok paket mana pun (${contoh(tanpaPaket)})</li>` : ''}
+          ${harga0.length ? `<li>${harga0.length} secret paketnya masih Rp 0 (${contoh(harga0)})</li>` : ''}
+        </ul>
+        Sebaiknya jalankan Sinkron Paket dan atur harganya dulu di menu Paket Internet.
+      </div>`;
+  }
 
   Swal.fire({
     title: 'Konfirmasi Sinkronisasi',
@@ -268,8 +333,9 @@ function executeSync() {
           ${existCount > 0 ? `<li><span class="badge status-existing">Sudah Ada</span> ${existCount} pelanggan akan diupdate</li>` : ''}
         </ul>
       </div>
+      ${peringatan}
     `,
-    icon: 'question',
+    icon: peringatan ? 'warning' : 'question',
     showCancelButton: true,
     confirmButtonText: 'YA, SINKRON!',
     cancelButtonText: 'BATAL',
@@ -300,6 +366,7 @@ function doSync(secrets) {
   let totalUpdated = 0;
   let totalFailed = 0;
   let allErrors = [];
+  let allWarnings = [];
 
   // Split into batches
   const batches = [];
@@ -318,7 +385,7 @@ function doSync(secrets) {
   function processBatch(index) {
     if (index >= batches.length) {
       // All done
-      finishSync(totalCreated, totalUpdated, totalFailed, allErrors);
+      finishSync(totalCreated, totalUpdated, totalFailed, allErrors, allWarnings);
       return;
     }
 
@@ -338,6 +405,7 @@ function doSync(secrets) {
         if (response.errors && response.errors.length) {
           allErrors = allErrors.concat(response.errors);
         }
+        allWarnings = allWarnings.concat(response.warnings || []);
         updateProgress(batches[index].length);
         processBatch(index + 1);
       },
@@ -355,7 +423,8 @@ function doSync(secrets) {
   processBatch(0);
 }
 
-function finishSync(created, updated, failed, errors) {
+function finishSync(created, updated, failed, errors, warnings = []) {
+  $('.progress-card').removeClass('show');
   $('#btn-fetch').prop('disabled', false);
   $('#selectMikrotik').prop('disabled', false);
 
@@ -364,6 +433,13 @@ function finishSync(created, updated, failed, errors) {
     errorHtml = `<div class="text-start mt-3" style="max-height:150px;overflow-y:auto"><small class="text-danger">`;
     errors.forEach(e => { errorHtml += `${escHtml(e)}<br>`; });
     errorHtml += `</small></div>`;
+  }
+  // Catatan (paket belum siap, secret nonaktif, dll.) bukan kegagalan: tampil terpisah, warna netral
+  if (warnings.length > 0) {
+    errorHtml += `<div class="text-start mt-3"><div class="small fw-semibold">Catatan (${warnings.length})</div>
+      <div style="max-height:150px;overflow-y:auto"><small class="text-muted">`;
+    warnings.forEach(w => { errorHtml += `${escHtml(w)}<br>`; });
+    errorHtml += `</small></div></div>`;
   }
 
   Swal.fire({

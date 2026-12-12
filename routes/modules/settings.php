@@ -9,7 +9,5 @@ Route::prefix('settings')->as('settings.')->group(function () {
         Route::post('/kategori', 'syncKategori')->name('kategori');
         Route::post('/jaringan', 'syncJaringan')->name('jaringan');
         Route::post('/paket', 'syncPaket')->name('paket');
-        Route::post('/pelanggan-list', 'fetchPelangganList')->name('pelanggan.list');
-        Route::post('/pelanggan-batch', 'syncPelangganBatch')->name('pelanggan.batch');
     });
 });

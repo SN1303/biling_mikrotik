@@ -199,6 +199,8 @@ class MikrotikController extends Controller
 
   public function fetchSecretsForSync(int $idMikrotik)
   {
+    // Router dengan ribuan secret bisa melewati batas default 30 detik
+    set_time_limit(600);
     $result = $this->mikrotikService->fetchSecretsForSync($idMikrotik);
 
     if (!$result['success']) {
@@ -208,7 +210,7 @@ class MikrotikController extends Controller
       ], 500);
     }
 
-    return response()->json(['error' => false, 'data' => $result['data']]);
+    return response()->json(['error' => false, 'data' => $result['data'], 'orphans' => $result['orphans']]);
   }
 
   public function executeSyncCustomers(Request $request)
@@ -224,6 +226,7 @@ class MikrotikController extends Controller
       'secrets.*.remote_address' => 'nullable|string|max:50',
       'secrets.*.status'       => 'required|in:new,existing',
       'secrets.*.db_id'        => 'nullable|integer',
+      'secrets.*.disabled'     => 'nullable', // JSON boolean atau "true"/"false" dari form; diparse di service
     ]);
 
     $result = $this->mikrotikService->executeSyncCustomers(
@@ -346,6 +349,7 @@ class MikrotikController extends Controller
   {
     $mikrotik = $user->user_mikrotik;
     $tambahan = '';
+    $profileIsolir = self::ISOLIR_PROFILE;
 
     if ($mikrotik && $mikrotik->idMikrotik && $mikrotik->namaMikrotikUser) {
       if (isset($routerMati[$mikrotik->idMikrotik])) {
@@ -364,6 +368,7 @@ class MikrotikController extends Controller
         }
         return ['ok' => false, 'status' => 422, 'message' => 'Gagal isolir di Mikrotik: ' . $result['message']];
       }
+      $profileIsolir = $result['isolir_profile'] ?? $profileIsolir;
       if (empty($result['session_kicked'])) {
         $tambahan = ' Sesi aktif gagal diputus, pelanggan harus reconnect agar isolir berlaku.';
       } elseif (!empty($result['already'])) {
@@ -383,7 +388,7 @@ class MikrotikController extends Controller
       }
     }
 
-    return ['ok' => true, 'status' => 200, 'message' => "User {$user->name} berhasil diisolir (profile diubah ke " . self::ISOLIR_PROFILE . ")" . $tambahan];
+    return ['ok' => true, 'status' => 200, 'message' => "User {$user->name} berhasil diisolir (profile diubah ke " . $profileIsolir . ")" . $tambahan];
   }
 
   /**
